@@ -1,0 +1,131 @@
+id: fy2025-26
+displayName: FY 2025-26
+assessmentYear: 2026-27
+act: "1961"
+cessPercent: 4
+standardDeduction:
+  old: 50000
+  new: 75000
+employerNpsPercent:
+  old: 10
+  new: 14
+  government: 14
+employerContributionCap: 750000
+rebate:
+  old: { incomeLimit: 500000, maxAmount: 12500 }
+  new: { incomeLimit: 1200000, maxAmount: 60000 }
+slabs:
+  new:
+    - { upTo: 400000, percent: 0 }
+    - { upTo: 800000, percent: 5 }
+    - { upTo: 1200000, percent: 10 }
+    - { upTo: 1600000, percent: 15 }
+    - { upTo: 2000000, percent: 20 }
+    - { upTo: 2400000, percent: 25 }
+    - { upTo: null, percent: 30 }
+  old:
+    below60:
+      - { upTo: 250000, percent: 0 }
+      - { upTo: 500000, percent: 5 }
+      - { upTo: 1000000, percent: 20 }
+      - { upTo: null, percent: 30 }
+    senior:
+      - { upTo: 300000, percent: 0 }
+      - { upTo: 500000, percent: 5 }
+      - { upTo: 1000000, percent: 20 }
+      - { upTo: null, percent: 30 }
+    superSenior:
+      - { upTo: 500000, percent: 0 }
+      - { upTo: 1000000, percent: 20 }
+      - { upTo: null, percent: 30 }
+surcharge:
+  new:
+    - { above: 5000000, upTo: 10000000, percent: 10 }
+    - { above: 10000000, upTo: 20000000, percent: 15 }
+    - { above: 20000000, upTo: 50000000, percent: 25 }
+    - { above: 50000000, upTo: null, percent: 25 }
+  old:
+    - { above: 5000000, upTo: 10000000, percent: 10 }
+    - { above: 10000000, upTo: 20000000, percent: 15 }
+    - { above: 20000000, upTo: 50000000, percent: 25 }
+    - { above: 50000000, upTo: null, percent: 37 }
+limits:
+  section80cCombined: 150000
+  section80ccd1b: 50000
+  section80dSelf: 25000
+  section80dSelfSenior: 50000
+  section80dParents: 25000
+  section80dParentsSenior: 50000
+  section80dMax: 100000
+  section80tta: 10000
+  section80ttb: 50000
+  housePropertyLossSetOff: 200000
+  selfOccupiedInterest: 200000
+  familyPension: 25000
+  preventiveCheckup: 5000
+  donationCashLimit: 2000
+  donationQualifyingPercent: 10
+  evLoanInterest: 150000
+  specifiedDisease: 40000
+  specifiedDiseaseSenior: 100000
+  rentWithoutHraMonthly: 5000
+  disability: 75000
+  severeDisability: 125000
+  repairLoanInterest: 30000
+  firstHomeLoanInterest: 50000
+  affordableHomeLoanInterest: 150000
+# Rule 2BB (allowances) and rule 3(7) (meals, gifts), Income-tax Rules 1962.
+allowances:
+  childEducationMonthly: 100
+  childHostelMonthly: 300
+  maxChildren: 2
+  disabledTransportMonthly: 3200
+  disabledTransportMonthlyMetro: 3200
+  transportSystemPercent: 70
+  transportSystemMonthly: 10000
+  mealPerMeal: 50
+  giftNilBelow: 5000
+  areaMonthly:
+    SIACHEN: 7000
+    HIGH_ALTITUDE_MID: 1060
+    HIGH_ALTITUDE_TOP: 1600
+    HIGHLY_ACTIVE_FIELD_AREA: 4200
+    COUNTER_INSURGENCY: 3900
+    FIELD_AREA: 2600
+    MODIFIED_FIELD_AREA: 1000
+    ISLAND_CAPITAL: 3250
+    ISLAND_DIFFICULT: 3250
+    ISLAND_MORE_DIFFICULT: 3250
+    TRIBAL_AREA: 200
+    UNDERGROUND: 800
+  areaPercentOfBasic: {}
+# Rule 2A, Income-tax Rules 1962: cities with the 50% HRA limit.
+hraMetroCities: [Delhi, Mumbai, Kolkata, Chennai]
+sectionLabels:
+  newRegime: 115BAC
+  standardDeduction: 16(ia)
+  housePropertyInterest: 24(b)
+  investments: 80C
+  nps: 80CCD
+  healthInsurance: 80D
+  educationLoan: 80E
+  rebate: 87A
+  salaryTds: "192"
+  donations: 80G
+  hra: 10(13A)
+  allowances: "10(14)"
+  leaveTravel: "10(5)"
+  perquisites: "17(2), rule 3(7)"
+  specifiedDisease: 80DDB
+  evLoan: 80EEB
+  rentWithoutHra: 80GG
+  politicalDonation: 80GGC
+  agniveer: 80CCH
+  disabledDependent: 80DD
+  disability: 80U
+  firstHomeLoan: 80EE
+  affordableHomeLoan: 80EEA
+  researchDonation: 80GGA
+  depositInterest: 80TTA
+  depositInterestSenior: 80TTB
+  arrearsRelief: 89(1)

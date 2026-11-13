@@ -1,0 +1,75 @@
+name: finora
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site:/srv/site:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      MARK1_DB_URL: jdbc:postgresql://postgres:5432/finora
+      MARK1_DB_USER: finora
+      MARK1_DB_PASSWORD: ${POSTGRES_PASSWORD:?Run init-env.sh first}
+      MARK1_MONGO_URI: mongodb://finora:${MONGO_PASSWORD:?Run init-env.sh first}@mongo:27017/finora?authSource=admin&serverSelectionTimeoutMS=5000
+      MARK1_JWT_SECRET: ${MARK1_JWT_SECRET:?Run init-env.sh first}
+      MARK1_PII_KEY: ${MARK1_PII_KEY:?Run init-env.sh first}
+      MARK1_ADMIN_TOKEN_ID: ${MARK1_ADMIN_TOKEN_ID:?Run init-env.sh first}
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SPRINGDOC_APIDOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGERUI_ENABLED: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: finora
+      POSTGRES_USER: finora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finora -d finora"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: finora
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  caddy_data:
+  caddy_config:
+  pg_data:
+  mongo_data:

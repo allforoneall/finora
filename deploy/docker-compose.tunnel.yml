@@ -1,0 +1,31 @@
+# Runs Finora on this PC behind Cloudflare Tunnel instead of public ports 80/443.
+# Used by run-on-pc.ps1:  docker compose -f docker-compose.yml -f docker-compose.tunnel.yml --profile quick|named up -d
+services:
+  caddy:
+    ports: !reset []
+    environment:
+      DOMAIN: tunnel
+    volumes: !override
+      - ./Caddyfile.tunnel:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # Random https://<words>.trycloudflare.com address, no account needed. It changes whenever this container restarts.
+  tunnel-quick:
+    image: cloudflare/cloudflared:latest
+    profiles: [quick]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://caddy:80
+    depends_on:
+      - caddy
+
+  # Fixed address on your own domain. TUNNEL_TOKEN comes from Cloudflare Zero Trust -> Networks -> Tunnels.
+  tunnel-named:
+    image: cloudflare/cloudflared:latest
+    profiles: [named]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - caddy

@@ -1,0 +1,559 @@
+{
+  "info": {
+    "name": "Mark1 API",
+    "description": "Mark1 backend: Form 16 parsing, tax calculation, accounts, saved profiles, qualifying invoices, and the savings report.\n\nRun order for a new user: Auth > Register (saves the user token and userId), then the Me folders. Requests under Me send the user JWT automatically; the Admin folder sends `adminToken` instead. Tax and Form 16 (public) need no sign-in.\n\nFor file uploads, choose the PDF in the request's Body tab. Put the Form 16 password in the `form16Password` variable as a current value only, so it is not exported or shared.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{token}}", "type": "string" }
+    ]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "year", "value": "fy2024-25" },
+    { "key": "username", "value": "" },
+    { "key": "password", "value": "password123" },
+    { "key": "token", "value": "" },
+    { "key": "userId", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "invoiceId", "value": "" },
+    { "key": "form16Password", "value": "" },
+    { "key": "trainingId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "GET",
+        "url": "{{baseUrl}}/actuator/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('Server is up', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "auth": { "type": "noauth" },
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": { "type": "text/javascript", "exec": [
+                "if (!pm.collectionVariables.get('username')) {",
+                "    pm.collectionVariables.set('username', `user${Date.now()}`);",
+                "}"
+              ] }
+            },
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": [
+                "pm.test('Created', () => pm.response.to.have.status(201));",
+                "const body = pm.response.json();",
+                "if (body.token) { pm.collectionVariables.set('token', body.token); }",
+                "if (body.user) { pm.collectionVariables.set('userId', body.user.id); }"
+              ] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\",\n  \"name\": \"Test User\",\n  \"email\": \"\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Creates an account and returns a user JWT valid for 7 days. Username: 3 to 50 letters, digits, dots, dashes or underscores (stored lowercase). Email is optional. Returns 409 if the username or email is taken. Password must be 8 to 128 characters."
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": [
+                "pm.test('OK', () => pm.response.to.have.status(200));",
+                "const body = pm.response.json();",
+                "if (body.token) { pm.collectionVariables.set('token', body.token); }",
+                "if (body.user) { pm.collectionVariables.set('userId', body.user.id); }"
+              ] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Returns 401 for a wrong username or password."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Me",
+      "item": [
+        {
+          "name": "Account",
+          "item": [
+            {
+              "name": "Get my account",
+              "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/me" }
+            },
+            {
+              "name": "Save my KYC",
+              "request": {
+                "method": "PUT",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": "{{baseUrl}}/api/v1/me/kyc",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Ravi Kumar\",\n  \"dateOfBirth\": \"1990-05-20\",\n  \"phone\": \"9876543210\",\n  \"pan\": \"ABCPK1234F\",\n  \"aadhaarLast4\": \"4321\",\n  \"addressLine1\": \"12 MG Road\",\n  \"addressLine2\": \"\",\n  \"city\": \"Bengaluru\",\n  \"state\": \"Karnataka\",\n  \"pincode\": \"560001\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "PAN is encrypted in the database and only the masked form is returned to the user. Only the last 4 digits of Aadhaar are accepted. Saving resets the KYC status to PENDING until an admin reviews it."
+              }
+            },
+            {
+              "name": "Delete my account",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": { "type": "text/javascript", "exec": [
+                    "pm.test('No content', () => pm.response.to.have.status(204));",
+                    "pm.collectionVariables.set('token', '');",
+                    "pm.collectionVariables.set('username', '');"
+                  ] }
+                }
+              ],
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/api/v1/me",
+                "description": "Deletes the account with its saved profiles and invoices. Cannot be undone."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Profile",
+          "item": [
+            {
+              "name": "Upload Form 16 and save profile",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/v1/me/years/{{year}}/form16",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    { "key": "file", "type": "file", "src": [] },
+                    { "key": "password", "value": "{{form16Password}}", "type": "text" }
+                  ]
+                },
+                "description": "Parses the Form 16 PDF and saves the suggested profile for this year (source FORM16). The PDF is kept only if the FORM16_TRAINING consent is granted: then an unlocked copy and the complete parser JSON go to MongoDB, with the PDF and identity fields encrypted with this user's own key (storedForTraining: true). MongoDB deletes it after the retention period. storedForTraining is false if MongoDB is down. The password is never stored. Returns 422 if the certificate is for a different year, 400 for a wrong password."
+              }
+            },
+            {
+              "name": "Save profile manually",
+              "request": {
+                "method": "PUT",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": "{{baseUrl}}/api/v1/me/years/{{year}}/profile",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ageGroup\": \"BELOW_60\",\n  \"resident\": true,\n  \"metro\": true,\n  \"selectedRegime\": \"NEW\",\n  \"income\": {\n    \"salarySection17_1\": 1200000,\n    \"basicPlusDa\": 600000,\n    \"hraReceived\": 240000,\n    \"professionalTax\": 2500\n  },\n  \"deductions\": {\n    \"section80C\": 50000\n  },\n  \"tds\": 70000\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The year in the body is ignored; the path year is used."
+              }
+            },
+            {
+              "name": "Get saved profile",
+              "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/me/years/{{year}}/profile" }
+            }
+          ]
+        },
+        {
+          "name": "Invoices",
+          "item": [
+            {
+              "name": "Extract invoice from PDF (not saved)",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/api/v1/me/invoices/extract",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    { "key": "file", "type": "file", "src": [] },
+                    { "key": "password", "value": "", "type": "text", "disabled": true }
+                  ]
+                },
+                "description": "Returns a draft with a confidence score per field and warnings. Review it, then send it to Add invoice."
+              }
+            },
+            {
+              "name": "Add invoice - health insurance",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": { "type": "text/javascript", "exec": [
+                    "pm.test('Created', () => pm.response.to.have.status(201));",
+                    "pm.collectionVariables.set('invoiceId', pm.response.json().id);"
+                  ] }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": "{{baseUrl}}/api/v1/me/years/{{year}}/invoices",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"category\": \"HEALTH_INSURANCE_SELF\",\n  \"seller\": \"Sample General Insurance Company Limited\",\n  \"sellerGstin\": \"27AAPFU0939F1ZV\",\n  \"invoiceNumber\": \"HI/2024/000123\",\n  \"invoiceDate\": \"2024-07-15\",\n  \"amount\": 23600,\n  \"gstAmount\": 3600,\n  \"paymentMode\": \"DIGITAL\",\n  \"declaredToEmployer\": false,\n  \"extracted\": {\n    \"category\": \"OTHER\",\n    \"amount\": 23600,\n    \"gstAmount\": 3600,\n    \"invoiceDate\": \"2024-07-15\"\n  }\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "Categories: LIFE_INSURANCE, TUITION_FEES, INVESTMENT_80C, HOME_LOAN_PRINCIPAL, HEALTH_INSURANCE_SELF, HEALTH_INSURANCE_PARENTS, PREVENTIVE_CHECKUP, NPS, EDUCATION_LOAN_INTEREST, HOME_LOAN_INTEREST, RENT, DONATION, OTHER. Payment mode: DIGITAL or CASH. Set declaredToEmployer to true if the amount is already in your Form 16, so it is not counted twice. extracted is optional: send the draft from Extract invoice text unchanged, and if PRODUCT_ANALYTICS consent is granted the differences are recorded anonymously to improve extraction."
+              }
+            },
+            {
+              "name": "Add invoice - home loan interest",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": "{{baseUrl}}/api/v1/me/years/{{year}}/invoices",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"category\": \"HOME_LOAN_INTEREST\",\n  \"seller\": \"Bank\",\n  \"invoiceDate\": \"2025-03-31\",\n  \"amount\": 250000\n}",
+                  "options": { "raw": { "language": "json" } }
+                }
+              }
+            },
+            {
+              "name": "Add invoice - donation",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": "{{baseUrl}}/api/v1/me/years/{{year}}/invoices",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"category\": \"DONATION\",\n  \"seller\": \"Registered Trust\",\n  \"invoiceDate\": \"2025-01-10\",\n  \"amount\": 10000,\n  \"donationPercent\": 50,\n  \"donationCapped\": true\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "donationPercent must be 50 or 100. donationCapped means the 10% of adjusted gross total income limit applies. Cash donations above 2,000 rupees are not counted."
+              }
+            },
+            {
+              "name": "List invoices",
+              "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/me/years/{{year}}/invoices" }
+            },
+            {
+              "name": "Delete invoice",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/api/v1/me/years/{{year}}/invoices/{{invoiceId}}",
+                "description": "Returns 404 if the invoice belongs to another user or year."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Savings report",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/me/years/{{year}}/savings",
+            "description": "Compares tax with and without the saved invoices under both regimes. Needs a saved profile for the year (404 otherwise)."
+          }
+        },
+        {
+          "name": "Opportunities",
+          "item": [
+            {
+              "name": "Tax-saving opportunities",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/v1/me/years/{{year}}/opportunities",
+                "description": "Unused deduction room (80C, 80CCD(1B), 80D, HRA, 24(b), 80E), employer NPS and meal vouchers, each with the old-regime saving and the real saving after picking the cheaper regime. Includes the official benefits catalog for the year in otherBenefits. Needs a saved profile (404 otherwise)."
+              }
+            },
+            {
+              "name": "Record recommendation event",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": "{{baseUrl}}/api/v1/me/years/{{year}}/recommendations/events",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"recommendationId\": \"80c\",\n  \"action\": \"SHOWN\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "action: SHOWN, DISMISSED or ACTED. Stored without the user id (only income band, age group and regime), and only if PRODUCT_ANALYTICS consent is granted. Returns recorded: false otherwise."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Privacy",
+          "item": [
+            {
+              "name": "List consents",
+              "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/me/consents" }
+            },
+            {
+              "name": "Allow Form 16 training",
+              "request": {
+                "method": "PUT",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": "{{baseUrl}}/api/v1/me/consents/FORM16_TRAINING",
+                "body": { "mode": "raw", "raw": "{\n  \"granted\": true\n}", "options": { "raw": { "language": "json" } } },
+                "description": "Set granted to false to withdraw. Withdrawing deletes every stored Form 16 copy for this user immediately."
+              }
+            },
+            {
+              "name": "Allow product analytics",
+              "request": {
+                "method": "PUT",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": "{{baseUrl}}/api/v1/me/consents/PRODUCT_ANALYTICS",
+                "body": { "mode": "raw", "raw": "{\n  \"granted\": true\n}", "options": { "raw": { "language": "json" } } },
+                "description": "Allows anonymous correction feedback (profile edits after a Form 16 upload, invoice draft corrections) and recommendation events."
+              }
+            },
+            {
+              "name": "My stored Form 16 copies",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": { "type": "text/javascript", "exec": [
+                    "pm.test('OK', () => pm.response.to.have.status(200));",
+                    "const copies = pm.response.json();",
+                    "if (copies.length) { pm.collectionVariables.set('trainingId', copies[copies.length - 1].id); }"
+                  ] }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/api/v1/me/form16-documents",
+                "description": "Copies kept in MongoDB. confirmed is true once you have saved the profile for that year after reviewing it. Saves the last id into trainingId."
+              }
+            },
+            {
+              "name": "Delete a stored Form 16 copy",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/api/v1/me/form16-documents/{{trainingId}}",
+                "description": "Deletes the MongoDB document. Returns 404 if it belongs to another user."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "description": "Uses the admin JWT in `adminToken`. Issue one with backend/scripts/issue-admin-token.ps1 and paste it as the variable's current value only. Every admin request is written to the mark1.audit log. Change mark1.admin.token-id to revoke it.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          { "key": "token", "value": "{{adminToken}}", "type": "string" }
+        ]
+      },
+      "item": [
+        {
+          "name": "Search users",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users?query={{username}}&limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "users"],
+              "query": [
+                { "key": "query", "value": "{{username}}", "description": "Matches username, email, or name. Leave empty to list all." },
+                { "key": "limit", "value": "50" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get user with full KYC",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}",
+            "description": "Returns the decrypted PAN and the years that have saved profiles."
+          }
+        },
+        {
+          "name": "Review KYC",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}/kyc-status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"VERIFIED\",\n  \"note\": \"PAN checked\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Status: PENDING, VERIFIED or REJECTED."
+          }
+        },
+        {
+          "name": "User profile for a year",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}/years/{{year}}/profile" }
+        },
+        {
+          "name": "User invoices for a year",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}/years/{{year}}/invoices" }
+        },
+        {
+          "name": "User savings report",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}/years/{{year}}/savings" }
+        },
+        {
+          "name": "Training - stored Form 16 copies",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/training/form16",
+            "description": "Metadata only (user id, year, layout fingerprint, size, expiry)."
+          }
+        },
+        {
+          "name": "Training - full JSON",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/training/form16/{{trainingId}}",
+            "description": "The complete parser output for one MongoDB document, with names, PANs, TAN and certificate number decrypted with the owner's key, plus the profile the user confirmed. Audited."
+          }
+        },
+        {
+          "name": "Training - download decrypted PDF",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/training/form16/{{trainingId}}/pdf",
+            "description": "Decrypts one stored copy with its owner's key. Audited."
+          }
+        },
+        {
+          "name": "Training - parser evaluation",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/training/form16/evaluation",
+            "description": "Re-parses every stored copy with the current parser and compares each field with the profile the user confirmed. Gives accuracy per field and per layout, plus the mismatches to fix."
+          }
+        },
+        {
+          "name": "Analytics - recommendation events",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/admin/analytics/recommendations" }
+        },
+        {
+          "name": "Analytics - extraction feedback",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/analytics/feedback",
+            "description": "How often users corrected each extracted Form 16 or invoice field."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tax (public)",
+      "auth": { "type": "noauth" },
+      "item": [
+        {
+          "name": "Calculate tax",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/tax/calculate",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"year\": \"fy2024-25\",\n  \"ageGroup\": \"BELOW_60\",\n  \"resident\": true,\n  \"metro\": false,\n  \"selectedRegime\": \"NEW\",\n  \"income\": {\n    \"salarySection17_1\": 219336,\n    \"salaryFromOtherEmployers\": 707306,\n    \"basicPlusDa\": 116668,\n    \"hraReceived\": 58334\n  },\n  \"tds\": 5243,\n  \"formDeclaredTax\": 36572\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Returns both regimes and the recommended one. Supported years: fy2023-24, fy2024-25, fy2025-26, ty2026-27."
+          }
+        },
+        {
+          "name": "Recommendations",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/tax/recommendations",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"year\": \"fy2025-26\",\n  \"ageGroup\": \"BELOW_60\",\n  \"resident\": true,\n  \"metro\": true,\n  \"income\": {\n    \"salarySection17_1\": 1800000,\n    \"basicPlusDa\": 900000,\n    \"hraReceived\": 360000,\n    \"rentPaid\": 300000\n  },\n  \"deductions\": {\n    \"section80C\": 150000\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Tax rules for a year",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/tax/rules/{{year}}" }
+        },
+        {
+          "name": "Tax benefits catalog",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tax/benefits?year={{year}}&type=FOOD",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "tax", "benefits"],
+              "query": [
+                { "key": "year", "value": "{{year}}", "description": "Optional. Only benefits valid in that year." },
+                { "key": "type", "value": "FOOD", "description": "Optional. BUY, SELL, SPEND, FOOD, GIFT, SAVE, SALARY or NONE." }
+              ]
+            },
+            "description": "Tax benefits by what you spend on, buy or sell, each linked to its source on incometax.gov.in or incometaxindia.gov.in."
+          }
+        },
+        {
+          "name": "PIN code lookup",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": [
+                "pm.test('OK', () => pm.response.to.have.status(200));",
+                "pm.test('Karnataka', () => pm.expect(pm.response.json().state).to.eql('Karnataka'));"
+              ] }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/pincodes/560068",
+            "description": "District, state and post-office names for a 6-digit PIN, from India Post's public directory. Only the PIN is sent; answers are cached in memory. 400 for a malformed PIN, 404 if unknown, 503 if India Post cannot be reached."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Form 16 (public)",
+      "auth": { "type": "noauth" },
+      "item": [
+        {
+          "name": "Parse Form 16",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/form16/parse",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": [] },
+                { "key": "password", "value": "{{form16Password}}", "type": "text" }
+              ]
+            },
+            "description": "Parses without saving anything. The response includes field confidence scores, the arithmetic checks, warnings, and a suggested profile you can send to Calculate tax."
+          }
+        }
+      ]
+    }
+  ]
+}

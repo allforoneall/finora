@@ -1,0 +1,4 @@
+.env
+.tunnel-url
+backups/
+site/*.apk

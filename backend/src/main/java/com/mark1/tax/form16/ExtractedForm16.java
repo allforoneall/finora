@@ -1,0 +1,57 @@
+package com.mark1.tax.form16;
+
+import com.mark1.tax.engine.TaxProfile;
+
+import java.util.List;
+
+public record ExtractedForm16(
+        Field<String> employerName,
+        Field<String> employerTan,
+        Field<String> employerPan,
+        Field<String> employeeName,
+        Field<String> employeePan,
+        String maskedPan,
+        Field<String> assessmentYear,
+        Field<String> financialYear,
+        Field<String> periodFrom,
+        Field<String> periodTo,
+        Field<String> certificateNumber,
+        Field<Boolean> newRegime,
+        Field<java.math.BigDecimal> salarySection17_1,
+        Field<java.math.BigDecimal> perquisites,
+        Field<java.math.BigDecimal> profitsInLieu,
+        Field<java.math.BigDecimal> salaryFromOtherEmployers,
+        Field<java.math.BigDecimal> section10Hra,
+        Field<java.math.BigDecimal> section10Lta,
+        Field<java.math.BigDecimal> standardDeduction,
+        Field<java.math.BigDecimal> professionalTax,
+        Field<java.math.BigDecimal> incomeFromSalary,
+        Field<java.math.BigDecimal> houseProperty,
+        Field<java.math.BigDecimal> otherSources,
+        Field<java.math.BigDecimal> grossTotalIncome,
+        Field<java.math.BigDecimal> section80C,
+        Field<java.math.BigDecimal> section80CCC,
+        Field<java.math.BigDecimal> section80CCD1,
+        Field<java.math.BigDecimal> section80CCD1B,
+        Field<java.math.BigDecimal> section80CCD2,
+        Field<java.math.BigDecimal> section80D,
+        Field<java.math.BigDecimal> section80E,
+        Field<java.math.BigDecimal> section80G,
+        Field<java.math.BigDecimal> section80TTA,
+        Field<java.math.BigDecimal> taxableIncome,
+        Field<java.math.BigDecimal> taxOnTotalIncome,
+        Field<java.math.BigDecimal> rebate87A,
+        Field<java.math.BigDecimal> surcharge,
+        Field<java.math.BigDecimal> cess,
+        Field<java.math.BigDecimal> taxPayable,
+        Field<java.math.BigDecimal> tds,
+        Field<java.math.BigDecimal> basicPay,
+        Field<java.math.BigDecimal> hraReceived,
+        Field<java.math.BigDecimal> specialAllowance,
+        Field<java.math.BigDecimal> otherChapterViaDeductions,
+        List<TdsQuarter> quarters,
+        List<ConsistencyCheck> checks,
+        List<String> warnings,
+        TaxProfile suggestedProfile
+) {
+}

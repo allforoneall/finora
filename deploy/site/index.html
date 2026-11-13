@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Finora — Income Tax &amp; Savings for India</title>
+  <style>
+    :root {
+      --bg: #050F0C;
+      --bg-top: #0B2019;
+      --surface: #0F241D;
+      --surface-raised: #14302A;
+      --border: #1E3A31;
+      --mint: #3DE0B5;
+      --text: #F2F7F5;
+      --muted: #8AA39A;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .card {
+      max-width: 560px;
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 36px 32px;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--surface-raised);
+      border: 1px solid var(--border);
+      color: var(--mint);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.03em;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+    .tagline {
+      color: var(--mint);
+      font-size: 16px;
+      font-weight: 500;
+      margin-bottom: 16px;
+    }
+    p.lead {
+      color: var(--muted);
+      font-size: 15px;
+      margin-bottom: 24px;
+    }
+    .features {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .feature {
+      background: var(--surface-raised);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .feature strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 2px;
+      color: var(--text);
+    }
+    .feature span {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--mint);
+      color: #041510;
+      font-weight: 600;
+      font-size: 15px;
+      padding: 13px 22px;
+      border-radius: 999px;
+      text-decoration: none;
+    }
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .status b {
+      color: var(--mint);
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <span class="badge">ANDROID APP · FY 2023-24 TO TY 2026-27</span>
+    <h1>Finora</h1>
+    <div class="tagline">Finance made effortless.</div>
+    <p class="lead">
+      Upload your Form 16, add your bills and salary allowances, and see your exact income tax under both the old and new regimes — plus which ITR form to file.
+    </p>
+    <div class="features">
+      <div class="feature">
+        <strong>Old vs New Regime &amp; Income-tax Act 2025</strong>
+        <span>Supports FY 2023-24, 2024-25, 2025-26 and Tax Year 2026-27 (Act 2025 &amp; Rules 2026).</span>
+      </div>
+      <div class="feature">
+        <strong>Bills, Allowances, ITR Form &amp; 89(1) Arrears</strong>
+        <span>80C, 80D, 80DD, 80DDB, 80E, 80EE/EEA/EEB, 80G/GGA/GGC, 80GG, HRA, meal vouchers, and Form 10E relief.</span>
+      </div>
+      <div class="feature">
+        <strong>Private by default</strong>
+        <span>PAN encrypted with AES-GCM. Nothing stored for training unless you opt in.</span>
+      </div>
+    </div>
+    <div class="actions">
+      <a class="btn" href="/Finora.apk" download>Download Finora APK</a>
+      <span class="status">API status: <b id="api-state">Checking…</b></span>
+    </div>
+  </main>
+  <script>
+    fetch('/actuator/health')
+      .then(r => r.json())
+      .then(d => { document.getElementById('api-state').textContent = d.status || 'UP'; })
+      .catch(() => { document.getElementById('api-state').textContent = 'Reachable'; });
+  </script>
+</body>
+</html>

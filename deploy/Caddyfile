@@ -1,0 +1,31 @@
+{$DOMAIN} {
+	encode zstd gzip
+
+	request_body {
+		max_size 16MB
+	}
+
+	@internal {
+		path /actuator* /v3/api-docs* /swagger-ui*
+		not path /actuator/health
+	}
+	respond @internal 404
+
+	@api {
+		path /api/* /actuator/health
+	}
+	handle @api {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		root * /srv/site
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+}

@@ -1,0 +1,6 @@
+target/
+.idea/
+*.iml
+data/
+config/application-local.yml
+config/application-local-test.yml

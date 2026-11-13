@@ -1,0 +1,55 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: mark1
+  profiles:
+    default: local
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 15MB
+  datasource:
+    url: ${MARK1_DB_URL:jdbc:postgresql://localhost:5432/mark1}
+    username: ${MARK1_DB_USER:mark1}
+    password: ${MARK1_DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  data:
+    mongodb:
+      uri: ${MARK1_MONGO_URI:mongodb://127.0.0.1:27017/mark1?serverSelectionTimeoutMS=5000}
+
+mark1:
+  jwt:
+    secret: ${MARK1_JWT_SECRET:}
+    validity: 7d
+  pii:
+    key: ${MARK1_PII_KEY:}
+  admin:
+    token-id: ${MARK1_ADMIN_TOKEN_ID:}
+    token-validity: 365d
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+      base-path: /actuator
+
+logging:
+  level:
+    org.apache.pdfbox: WARN
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+    import:
+      - optional:file:./config/application-local.yml
+      - optional:file:./backend/config/application-local.yml

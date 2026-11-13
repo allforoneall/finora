@@ -1,0 +1,283 @@
+# Tax benefits linked to what people buy, sell, or spend on. Checked against official sources on 25 Oct 2026.
+# Section numbers follow the Income-tax Act, 1961. The Income-tax Act, 2025 renumbers them from tax year 2026-27.
+# Years: "from"/"until" are inclusive tax-year ids; leave empty for no bound.
+sources:
+  salaried: https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-1
+  deductions: https://www.incometaxindia.gov.in/w/various-deductions-under-the-income-tax-act
+  capitalGains: https://www.incometaxindia.gov.in/w/exemptions-from-capital-gains-1
+  section112a: https://www.incometaxindia.gov.in/w/section-112a-60
+  rules2026: https://www.incometaxindia.gov.in/w/rule-15-23
+
+benefits:
+  - id: home-loan
+    type: BUY
+    title: Buying a house with a home loan
+    section: "24(b), 80C"
+    regimes: [OLD]
+    limit: "Interest up to ₹2,00,000 a year for a self-occupied house (₹30,000 for repair loans). Loans sanctioned in 2016-17 can claim up to ₹50,000 more under 80EE, and loans sanctioned April 2019 to March 2022 up to ₹1,50,000 more under 80EEA. Principal repayment, stamp duty and registration fees count within the ₹1,50,000 Section 80C limit."
+    conditions: "Loan for buying or building a house, taken on or after 1 April 1999. The house must be completed within 5 years for the full interest limit. For a let-out house, interest has no cap but only ₹2,00,000 of house-property loss can be set off against other income."
+    documents: "Lender's interest and principal certificate; stamp duty and registration receipts in the year of purchase."
+    invoiceCategory: HOME_LOAN_INTEREST
+    source: salaried
+
+  - id: ev-loan
+    type: BUY
+    title: Electric vehicle bought on a loan
+    section: "80EEB"
+    regimes: [OLD]
+    limit: "Interest up to ₹1,50,000 a year."
+    conditions: "Only for loans sanctioned between 1 April 2019 and 31 March 2023. Loans sanctioned after that do not qualify."
+    documents: "Loan sanction letter, interest certificate, vehicle registration number."
+    invoiceCategory: EV_LOAN_INTEREST
+    source: salaried
+
+  - id: health-insurance
+    type: BUY
+    title: Health insurance and preventive check-ups
+    section: "80D"
+    regimes: [OLD]
+    limit: "₹25,000 for self, spouse and children (₹50,000 if 60+). Another ₹25,000 for parents (₹50,000 if they are 60+). Preventive check-ups up to ₹5,000 within these limits."
+    conditions: "Premiums must be paid by any mode other than cash. Only check-ups can be paid in cash."
+    documents: "Premium receipt or policy schedule; check-up bills."
+    invoiceCategory: HEALTH_INSURANCE_SELF
+    source: salaried
+
+  - id: specified-disease
+    type: SPEND
+    title: Treatment of specified serious diseases
+    section: "80DDB"
+    regimes: [OLD]
+    limit: "Up to ₹40,000 a year (₹1,00,000 if the patient is a senior citizen), reduced by any insurance reimbursement."
+    conditions: "For self or a dependent, for diseases listed in Rule 11DD (for example cancer, chronic kidney failure, neurological diseases). Needs a prescription from a specialist."
+    documents: "Specialist's prescription and treatment bills."
+    invoiceCategory: MEDICAL_TREATMENT
+    source: salaried
+
+  - id: disabled-dependent
+    type: SPEND
+    title: Care of a dependent with a disability
+    section: "80DD"
+    regimes: [OLD]
+    limit: "Flat ₹75,000 (₹1,25,000 for severe disability of 80% or more), whatever the actual spend."
+    conditions: "Spent on treatment, training or rehabilitation, or paid into an approved scheme for the dependent."
+    documents: "Disability certificate from a medical authority (Form 10-IA where needed)."
+    invoiceCategory: DISABLED_DEPENDENT
+    source: salaried
+
+  - id: senior-medical
+    type: SPEND
+    title: Medical bills of senior citizens with no health insurance
+    section: "80D"
+    regimes: [OLD]
+    limit: "Up to ₹50,000 a year for you and your spouse if either is 60 or older, and another ₹50,000 for parents who are 60 or older."
+    conditions: "Only when no health-insurance premium is paid for that person. Bills paid in cash don't count."
+    documents: "Hospital, doctor and pharmacy bills."
+    invoiceCategory: SENIOR_MEDICAL_SELF
+    source: salaried
+
+  - id: research-donation
+    type: SPEND
+    title: Donations for scientific research or rural development
+    section: "80GGA"
+    regimes: [OLD]
+    limit: "100% of the donation."
+    conditions: "To approved research associations, universities or institutions, rural-development or afforestation bodies, or notified funds. Cash above ₹2,000 doesn't count. Not available if your income includes business or profession income."
+    documents: "Donation receipt with the approval details."
+    invoiceCategory: RESEARCH_DONATION
+    source: salaried
+
+  - id: own-disability
+    type: SPEND
+    title: Taxpayer with a disability
+    section: "80U"
+    regimes: [OLD]
+    limit: "Flat ₹75,000 (₹1,25,000 for severe disability of 80% or more)."
+    conditions: "Resident individual certified as a person with disability."
+    documents: "Disability certificate from a medical authority."
+    source: salaried
+
+  - id: rent-without-hra
+    type: SPEND
+    title: Paying rent when salary has no HRA
+    section: "80GG"
+    regimes: [OLD]
+    limit: "Lowest of ₹5,000 a month, 25% of total income, or rent paid minus 10% of total income."
+    conditions: "Only if HRA is not part of salary and you, your spouse or minor child own no house where you live. Form 10BA must be filed before the return."
+    documents: "Rent receipts, rental agreement, Form 10BA acknowledgement."
+    invoiceCategory: RENT
+    source: salaried
+
+  - id: donations
+    type: SPEND
+    title: Donations to approved funds and charities
+    section: "80G"
+    regimes: [OLD]
+    limit: "50% or 100% of the donation depending on the fund, some capped at 10% of adjusted gross total income."
+    conditions: "Cash donations above ₹2,000 do not qualify. The receipt must show the trust's 80G registration number."
+    documents: "Donation receipt with 80G registration; Form 10BE from the trust."
+    invoiceCategory: DONATION
+    source: salaried
+
+  - id: political-donation
+    type: SPEND
+    title: Contributions to political parties or electoral trusts
+    section: "80GGC"
+    regimes: [OLD]
+    limit: "Full amount contributed."
+    conditions: "No deduction for any amount paid in cash."
+    documents: "Receipt from the registered political party or electoral trust."
+    invoiceCategory: POLITICAL_DONATION
+    source: salaried
+
+  - id: tuition
+    type: SPEND
+    title: Children's school or college tuition fees
+    section: "80C"
+    regimes: [OLD]
+    limit: "Within the ₹1,50,000 Section 80C limit, for up to two children."
+    conditions: "Only the tuition fee part paid to a school, college or university in India. Development, transport and hostel fees do not count."
+    documents: "Fee receipt showing the tuition fee separately."
+    invoiceCategory: TUITION_FEES
+    source: salaried
+
+  - id: meal-vouchers-2026
+    type: FOOD
+    title: Meals or meal vouchers from your employer
+    section: "Rule 15, Income-tax Rules 2026"
+    regimes: [OLD, NEW]
+    from: ty2026-27
+    limit: "Up to ₹200 per meal is tax-free. About ₹52,800 a year for one meal on 22 working days a month."
+    conditions: "Food provided during working hours at the office, or paid vouchers usable only at eating places. Ask HR to move part of your salary into meal vouchers. Your own restaurant or grocery bills give no tax benefit, and individuals cannot claim GST paid on food."
+    documents: "Nothing to upload. It appears as a non-taxable perquisite in your salary."
+    source: rules2026
+
+  - id: meal-vouchers-before-2026
+    type: FOOD
+    title: Meals or meal vouchers from your employer
+    section: "Rule 3(7)(iii), Income-tax Rules 1962"
+    regimes: [OLD]
+    until: fy2025-26
+    limit: "Up to ₹50 per meal is tax-free (old regime only)."
+    conditions: "Food during working hours or paid vouchers usable only at eating places. Not available under the new regime before 1 April 2026."
+    documents: "Nothing to upload."
+    source: rules2026
+
+  - id: employer-gifts-2026
+    type: GIFT
+    title: Gifts and gift vouchers from your employer
+    section: "Rule 15, Income-tax Rules 2026"
+    regimes: [OLD, NEW]
+    from: ty2026-27
+    limit: "Tax-free if the total for the year is below ₹15,000."
+    conditions: "Gifts, vouchers or tokens on occasions or otherwise. Cash gifts are taxable salary."
+    documents: "Nothing to upload."
+    source: rules2026
+
+  - id: equity-ltcg
+    type: SELL
+    title: Selling listed shares or equity mutual funds held for over 12 months
+    section: "112A"
+    regimes: [OLD, NEW]
+    from: fy2024-25
+    limit: "The first ₹1,25,000 of long-term gains each year is tax-free; the rest is taxed at 12.5% (10% for sales before 23 July 2024)."
+    conditions: "Securities transaction tax paid. Booking gains of up to ₹1,25,000 every year (and reinvesting) uses the exemption that would otherwise lapse."
+    documents: "Capital gains statement from your broker or fund registrar (CAMS/KFintech)."
+    source: section112a
+
+  - id: equity-ltcg-before-2024
+    type: SELL
+    title: Selling listed shares or equity mutual funds held for over 12 months
+    section: "112A"
+    regimes: [OLD, NEW]
+    until: fy2023-24
+    limit: "The first ₹1,00,000 of long-term gains each year is tax-free; the rest is taxed at 10%."
+    conditions: "Securities transaction tax paid. Booking gains of up to ₹1,00,000 every year (and reinvesting) uses the exemption that would otherwise lapse."
+    documents: "Capital gains statement from your broker or fund registrar (CAMS/KFintech)."
+    source: section112a
+
+  - id: house-sale
+    type: SELL
+    title: Selling a house you held for over 24 months
+    section: "54, 54EC"
+    regimes: [OLD, NEW]
+    limit: "Section 54: gain reinvested in another house in India is exempt, up to ₹10 crore. Section 54EC: up to ₹50,00,000 invested in NHAI, REC or other notified bonds within 6 months is exempt."
+    conditions: "Section 54: buy within 1 year before or 2 years after the sale, or build within 3 years. A second house is allowed once in a lifetime if the gain is up to ₹2 crore. 54EC bonds must be held 5 years. Unused money must go into the Capital Gains Account Scheme before the return due date."
+    documents: "Sale and purchase deeds, bond allotment letter, Capital Gains Account Scheme passbook."
+    source: capitalGains
+
+  - id: other-asset-sale
+    type: SELL
+    title: Selling other long-term assets (land, gold, unlisted shares)
+    section: "54F, 54EC"
+    regimes: [OLD, NEW]
+    limit: "Section 54F: exemption in proportion to the sale amount reinvested in one house in India (investment counted up to ₹10 crore). Land or building can also use 54EC bonds up to ₹50,00,000."
+    conditions: "54F needs you to own no more than one other house on the date of sale. Same purchase and construction time limits as Section 54."
+    documents: "Sale deed or contract note, purchase deed of the new house."
+    source: capitalGains
+
+  - id: savings-interest
+    type: SAVE
+    title: Interest on savings bank accounts
+    section: "80TTA, 80TTB"
+    regimes: [OLD]
+    limit: "Up to ₹10,000 of savings account interest. Senior citizens: up to ₹50,000 of interest on all deposits under 80TTB instead."
+    conditions: "80TTA covers savings accounts only, not fixed deposits."
+    documents: "Bank interest certificate."
+    invoiceCategory: SAVINGS_INTEREST
+    source: salaried
+
+  - id: employer-nps
+    type: SALARY
+    title: Employer contribution to NPS
+    section: "80CCD(2)"
+    regimes: [OLD, NEW]
+    from: fy2024-25
+    limit: "Up to 14% of basic pay plus DA in the new regime (10% in the old regime for private employers). Employer PF, NPS and superannuation together above ₹7,50,000 a year are taxable."
+    conditions: "Your employer must offer corporate NPS. Asking HR to restructure CTC lowers tax under both regimes."
+    documents: "Shown on Form 16; nothing to upload."
+    source: salaried
+
+  - id: employer-nps-before-2024
+    type: SALARY
+    title: Employer contribution to NPS
+    section: "80CCD(2)"
+    regimes: [OLD, NEW]
+    until: fy2023-24
+    limit: "Up to 10% of basic pay plus DA in both regimes for private employers (14% for central and state government employers). Employer PF, NPS and superannuation together above ₹7,50,000 a year are taxable."
+    conditions: "Your employer must offer corporate NPS. Asking HR to restructure CTC lowers tax under both regimes."
+    documents: "Shown on Form 16; nothing to upload."
+    source: salaried
+
+  - id: hra-cities-2026
+    type: SALARY
+    title: House rent allowance in more cities
+    section: "10(13A) / Schedule III item 11"
+    regimes: [OLD]
+    from: ty2026-27
+    limit: "50% of basic pay (instead of 40%) for Bengaluru, Hyderabad, Pune and Ahmedabad, in addition to Mumbai, Delhi, Kolkata and Chennai."
+    conditions: "Rent receipts needed. Landlord's PAN is required if rent is above ₹1,00,000 a year."
+    documents: "Rent receipts, landlord PAN."
+    invoiceCategory: RENT
+    source: rules2026
+
+  - id: children-allowance-2026
+    type: SALARY
+    title: Children's education and hostel allowance
+    section: "Rule 15, Income-tax Rules 2026"
+    regimes: [OLD]
+    from: ty2026-27
+    limit: "Education allowance up to ₹3,000 a month per child and hostel allowance up to ₹9,000 a month per child, for up to two children."
+    conditions: "Only if your employer pays these as separate allowances."
+    documents: "Shown on Form 16."
+    source: rules2026
+
+  - id: ordinary-purchases
+    type: NONE
+    title: Everyday purchases (phones, clothes, groceries, restaurants, travel)
+    section: "None"
+    regimes: []
+    limit: "No income-tax benefit."
+    conditions: "GST paid on personal purchases cannot be claimed by individuals. Only registered businesses claim GST input credit, and only for business purchases."
+    documents: "Not needed."
+    invoiceCategory: OTHER
+    source: salaried

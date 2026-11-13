@@ -1,0 +1,26 @@
+# Real Form 16 files and any uploaded PDFs contain PAN, address, and salary. Keep them on this machine only.
+*.pdf
+
+# Secrets, environment files, and private keys
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+keystore.properties
+local.properties
+
+# Local emulator screenshots & temporary dumps
+frontend/*.png
+*.dump
+*.sql.gz
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
