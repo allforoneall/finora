@@ -133,7 +133,7 @@ private fun AppShell(session: SessionStore, tour: TourController) {
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
 
     LaunchedEffect(signedIn) {
-        if (!signedIn) drawer.snapTo(DrawerValue.Closed)
+        drawer.snapTo(DrawerValue.Closed)
         val now = nav.currentDestination?.route ?: start
         val onAuthScreen = now == Routes.WELCOME || now.startsWith("auth/")
         if (signedIn && onAuthScreen) {
@@ -171,29 +171,29 @@ private fun AppShell(session: SessionStore, tour: TourController) {
         gesturesEnabled = drawer.isOpen,
         scrimColor = Color.Black.copy(alpha = 0.55f),
         drawerContent = {
-            if (signedIn) {
-                ModalDrawerSheet(
-                    modifier = Modifier.fillMaxWidth(0.88f),
-                    drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
-                    drawerContainerColor = Finora.Background,
-                    windowInsets = WindowInsets(0),
-                ) {
-                    FinoraBackground {
-                        AccountScreen(
-                            onClose = { scope.launch { drawer.close() } },
-                            onKyc = { closeDrawerThen { nav.navigate(Routes.KYC) } },
-                            onIncome = { closeDrawerThen { nav.navigate(Routes.INCOME) } },
-                            onForm16 = { closeDrawerThen { nav.navigate(Routes.FORM16) } },
-                            onChangePassword = { closeDrawerThen { nav.navigate(Routes.CHANGE_PASSWORD) } },
-                            onTour = {
-                                scope.launch {
-                                    drawer.close()
-                                    if (route != Routes.HOME) nav.switchTab(Routes.HOME)
-                                    tour.start()
-                                }
-                            },
-                        )
-                    }
+            // The sheet is always laid out: a drawer that starts empty measures zero wide, takes that as its closed
+            // position, and then shows fully open once the account content appears after sign-in.
+            ModalDrawerSheet(
+                modifier = Modifier.fillMaxWidth(0.88f),
+                drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+                drawerContainerColor = Finora.Background,
+                windowInsets = WindowInsets(0),
+            ) {
+                if (signedIn) FinoraBackground {
+                    AccountScreen(
+                        onClose = { scope.launch { drawer.close() } },
+                        onKyc = { closeDrawerThen { nav.navigate(Routes.KYC) } },
+                        onIncome = { closeDrawerThen { nav.navigate(Routes.INCOME) } },
+                        onForm16 = { closeDrawerThen { nav.navigate(Routes.FORM16) } },
+                        onChangePassword = { closeDrawerThen { nav.navigate(Routes.CHANGE_PASSWORD) } },
+                        onTour = {
+                            scope.launch {
+                                drawer.close()
+                                if (route != Routes.HOME) nav.switchTab(Routes.HOME)
+                                tour.start()
+                            }
+                        },
+                    )
                 }
             }
         },

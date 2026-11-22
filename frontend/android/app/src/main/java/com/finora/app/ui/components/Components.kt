@@ -41,6 +41,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -342,31 +344,49 @@ fun YearPicker(year: String, onChange: (String) -> Unit) {
     }
 }
 
-/** Every tax year in one pill track, newest first; the selected year slides to green. */
+/** The selected tax year in a green pill, with the other years in a dropdown beside it. */
 @Composable
 fun YearToggle(year: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(Finora.PillShape)
-            .background(Finora.Surface)
-            .padding(3.dp),
-    ) {
-        TaxYears.ALL.reversed().forEach { y ->
-            val active = y == year
-            val bg by animateColorAsState(if (active) Finora.Accent else Color.Transparent, label = "yearBg")
-            val fg by animateColorAsState(if (active) Finora.OnAccent else Finora.Muted, label = "yearFg")
+    var open by remember { mutableStateOf(false) }
+    Row(modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clip(Finora.PillShape)
+                .background(Finora.Accent)
+                .clickable { open = true }
+                .padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(TaxYears.label(year), style = MaterialTheme.typography.titleSmall, color = Finora.OnAccent, modifier = Modifier.weight(1f))
+            Text(TaxYears.period(year), style = MaterialTheme.typography.labelMedium, color = Finora.OnAccent.copy(alpha = 0.85f))
+        }
+        Box {
             Box(
                 Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(Finora.PillShape)
-                    .background(bg)
-                    .clickable { onChange(y) },
+                    .size(44.dp)
+                    .softShadow(22.dp, 4.dp)
+                    .clip(CircleShape)
+                    .background(Finora.Surface)
+                    .clickable { open = true }
+                    .semantics { contentDescription = "Change tax year" },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(TaxYears.label(y), style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1)
+                Icon(Icons.Outlined.ExpandMore, null, tint = Finora.Text)
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Finora.SurfaceRaised) {
+                TaxYears.ALL.reversed().filter { it != year }.forEach {
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(TaxYears.label(it), style = MaterialTheme.typography.titleSmall, color = Finora.Text)
+                                Text(TaxYears.period(it), style = MaterialTheme.typography.bodySmall, color = Finora.Muted)
+                            }
+                        },
+                        onClick = { open = false; onChange(it) },
+                    )
+                }
             }
         }
     }

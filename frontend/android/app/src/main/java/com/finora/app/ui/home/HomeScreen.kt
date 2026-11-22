@@ -157,7 +157,7 @@ fun HomeScreen(
                             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            items(bills.take(8), key = { it.id }) { bill ->
+                            items(bills.sortedByDescending { it.id }.take(3), key = { it.id }) { bill ->
                                 BillCard(
                                     icon = Categories.icon(bill.category),
                                     title = bill.seller?.ifBlank { null } ?: Categories.label(bill.category),
@@ -166,6 +166,9 @@ fun HomeScreen(
                                     date = prettyDate(bill.invoiceDate),
                                     onClick = onAllBills,
                                 )
+                            }
+                            if (bills.size > 3) {
+                                item(key = "more") { MoreBillsCard(bills.size - 3, onAllBills) }
                             }
                         }
                     }
@@ -311,6 +314,24 @@ private fun BillCard(icon: ImageVector, title: String, subtitle: String, amount:
             Text(amount, style = MaterialTheme.typography.titleSmall, color = Finora.Text)
             Text(date, style = MaterialTheme.typography.bodySmall, color = Finora.Muted)
         }
+    }
+}
+
+@Composable
+private fun MoreBillsCard(more: Int, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .width(120.dp)
+            .height(68.dp)
+            .softShadow(20.dp, 5.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Finora.Surface)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text("+$more more", style = MaterialTheme.typography.titleSmall, color = Finora.AccentSoft)
+        Text("See all bills", style = MaterialTheme.typography.bodySmall, color = Finora.Muted)
     }
 }
 
