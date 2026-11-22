@@ -1,9 +1,18 @@
 package com.mark1.tax.form16;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.mark1.tax.engine.TaxProfile;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
+/**
+ * {@code layout} names the reader that understood the PDF. {@code readStatus} is {@code COMPLETE} when every key
+ * figure was found and every check passed, otherwise {@code PARTIAL}; {@code missing} lists the key figures the
+ * user still has to enter. {@code formatCase} is the {@link Form16Case} the PDF was classified as.
+ * {@code captions} maps each figure the label reader found to the printed caption it came from, with amounts removed.
+ */
 public record ExtractedForm16(
         Field<String> employerName,
         Field<String> employerTan,
@@ -52,6 +61,45 @@ public record ExtractedForm16(
         List<TdsQuarter> quarters,
         List<ConsistencyCheck> checks,
         List<String> warnings,
-        TaxProfile suggestedProfile
+        TaxProfile suggestedProfile,
+        String layout,
+        String readStatus,
+        List<String> missing,
+        String formatCase,
+        @JsonIgnore Map<String, String> captions
 ) {
+
+    public static final String LAYOUT_TRACES = "TRACES";
+    public static final String LAYOUT_AFCAO = "AFCAO";
+    public static final String LAYOUT_GENERIC = "GENERIC";
+    public static final String LAYOUT_PART_A_ONLY = "PART_A_ONLY";
+    public static final String LAYOUT_LEARNED = "LEARNED";
+    public static final String COMPLETE = "COMPLETE";
+    public static final String PARTIAL = "PARTIAL";
+
+    public ExtractedForm16 {
+        if (formatCase == null) {
+            formatCase = Form16Case.forLayout(layout);
+        }
+        captions = captions == null ? Map.of() : Map.copyOf(captions);
+        if (missing == null) {
+            List<String> absent = new ArrayList<>();
+            addIfAbsent(absent, salarySection17_1, "Gross salary");
+            addIfAbsent(absent, grossTotalIncome, "Gross total income");
+            addIfAbsent(absent, taxableIncome, "Taxable income");
+            addIfAbsent(absent, taxPayable, "Tax payable");
+            addIfAbsent(absent, tds, "TDS deducted");
+            missing = List.copyOf(absent);
+        }
+        if (readStatus == null) {
+            boolean allPassed = checks == null || checks.stream().allMatch(ConsistencyCheck::passed);
+            readStatus = missing.isEmpty() && allPassed ? COMPLETE : PARTIAL;
+        }
+    }
+
+    private static void addIfAbsent(List<String> absent, Field<?> field, String name) {
+        if (field == null || field.value() == null) {
+            absent.add(name);
+        }
+    }
 }

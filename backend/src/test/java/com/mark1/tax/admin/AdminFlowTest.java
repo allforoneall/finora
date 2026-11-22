@@ -44,7 +44,7 @@ class AdminFlowTest {
     void adminCanSeeEverythingForAUserAndReviewKyc() throws Exception {
         String username = "a" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
         String response = mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + username + "\",\"password\":\"password123\",\"name\":\"Asha\"}"))
+                        .content("{\"username\":\"" + username + "\",\"password\":\"Tax-Saver-2024\",\"email\":\"" + username + "@example.com\",\"phone\":\"9876543210\",\"name\":\"Asha\"}"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         String user = json.readTree(response).get("token").asText();

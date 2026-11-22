@@ -29,7 +29,7 @@ fun BenefitCard(outcome: InvoiceOutcome?, loading: Boolean, hidden: Boolean, mod
     GlassCard(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Tax benefit", style = MaterialTheme.typography.titleMedium, color = Finora.Text, modifier = Modifier.weight(1f))
-            if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Finora.Mint)
+            if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Finora.Accent)
         }
         Spacer(Modifier.height(8.dp))
         if (outcome == null) {

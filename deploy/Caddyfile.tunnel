@@ -17,7 +17,10 @@
 	}
 	respond @internal 404
 
-	reverse_proxy backend:8080
+	# Every request arrives from cloudflared, so pass on the visitor IP Cloudflare verified; the backend rate-limits by it.
+	reverse_proxy backend:8080 {
+		header_up X-Forwarded-For {http.request.header.Cf-Connecting-Ip}
+	}
 
 	header {
 		Strict-Transport-Security "max-age=31536000"

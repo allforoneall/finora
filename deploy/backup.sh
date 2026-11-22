@@ -3,7 +3,8 @@
 # Schedule daily with: crontab -e  ->  30 2 * * * /home/ubuntu/finora/deploy/backup.sh >> /home/ubuntu/finora/backup.log 2>&1
 set -euo pipefail
 cd "$(dirname "$0")"
-set -a; . ./.env; set +a
+# Read only what is needed: .env is Docker Compose syntax, and values like MAIL_FROM aren't valid shell.
+MONGO_PASSWORD=$(grep -m1 '^MONGO_PASSWORD=' .env | cut -d= -f2-)
 
 mkdir -p backups
 chmod 700 backups

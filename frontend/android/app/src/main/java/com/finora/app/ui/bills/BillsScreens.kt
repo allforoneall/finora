@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
@@ -40,8 +42,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.finora.app.ui.components.DonutChart
+import com.finora.app.ui.components.DonutPalette
+import com.finora.app.ui.components.DonutSlice
+import kotlin.math.roundToInt
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.finora.app.data.Remote
@@ -74,7 +87,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 @Composable
-fun BillsScreen(onAdd: () -> Unit, viewModel: BillsViewModel = hiltViewModel()) {
+fun BillsScreen(onAdd: () -> Unit, onEdit: (InvoiceView) -> Unit, viewModel: BillsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<InvoiceView?>(null) }
     var showing by remember { mutableStateOf<InvoiceView?>(null) }
@@ -104,6 +117,8 @@ fun BillsScreen(onAdd: () -> Unit, viewModel: BillsViewModel = hiltViewModel()) 
                         onAction = onAdd,
                     )
                 } else {
+                    SpendingDonut(bills.value, state.year, state.hideAmounts)
+                    Spacer(Modifier.height(14.dp))
                     GlassCard(Modifier.fillMaxWidth(), padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                         bills.value.forEach { bill ->
                             val outcome = state.outcomes[bill.id]
@@ -113,10 +128,15 @@ fun BillsScreen(onAdd: () -> Unit, viewModel: BillsViewModel = hiltViewModel()) 
                                 subtitle = "${Categories.label(bill.category)} · ${prettyDate(bill.invoiceDate)}",
                                 amount = rupees(bill.amount, state.hideAmounts),
                                 caption = if (bill.declaredToEmployer) "In Form 16" else bill.paymentMode?.lowercase()?.replaceFirstChar { it.uppercase() },
-                                onClick = outcome?.let { { showing = bill } },
+                                onClick = if (outcome != null) ({ showing = bill }) else ({ onEdit(bill) }),
                                 trailing = {
-                                    IconButton(onClick = { pendingDelete = bill }) {
-                                        Icon(Icons.Outlined.DeleteOutline, "Delete", tint = Finora.Muted)
+                                    Row {
+                                        IconButton(onClick = { onEdit(bill) }, modifier = Modifier.size(40.dp)) {
+                                            Icon(Icons.Outlined.Edit, "Edit", tint = Finora.Muted, modifier = Modifier.size(20.dp))
+                                        }
+                                        IconButton(onClick = { pendingDelete = bill }, modifier = Modifier.size(40.dp)) {
+                                            Icon(Icons.Outlined.DeleteOutline, "Delete", tint = Finora.Muted, modifier = Modifier.size(20.dp))
+                                        }
                                     }
                                 },
                             )
@@ -158,7 +178,10 @@ fun BillsScreen(onAdd: () -> Unit, viewModel: BillsViewModel = hiltViewModel()) 
             containerColor = Finora.SurfaceRaised,
             title = { Text("${bill.seller?.ifBlank { null } ?: Categories.label(bill.category)} · ${rupees(bill.amount, state.hideAmounts)}") },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { BenefitBody(outcome, state.hideAmounts) } },
-            confirmButton = { TextButton(onClick = { showing = null }) { Text("Close", color = Finora.Mint) } },
+            confirmButton = { TextButton(onClick = { showing = null }) { Text("Close", color = Finora.Accent) } },
+            dismissButton = {
+                TextButton(onClick = { showing = null; onEdit(bill) }) { Text("Edit bill", color = Finora.Text) }
+            },
         )
     }
 }
@@ -176,8 +199,11 @@ fun AddBillScreen(onBack: () -> Unit, viewModel: AddBillViewModel = hiltViewMode
     LaunchedEffect(state.saved) { if (state.saved) onBack() }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        ScreenHeader("Add bill", subtitle = TaxYears.label(state.year), onBack = onBack)
-        Column(
+        val editing = state.editingId != null
+        ScreenHeader(if (editing) "Edit bill" else "Add bill", subtitle = TaxYears.label(state.year), onBack = onBack)
+        if (state.loadingBill) {
+            Column(Modifier.weight(1f)) { LoadingState() }
+        } else Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
@@ -189,10 +215,10 @@ fun AddBillScreen(onBack: () -> Unit, viewModel: AddBillViewModel = hiltViewMode
             Text(
                 state.yearNote ?: "It follows the bill date automatically; tap a year to change it.",
                 style = MaterialTheme.typography.bodySmall,
-                color = if (state.yearNote != null) Finora.Mint else Finora.Muted,
+                color = if (state.yearNote != null) Finora.Accent else Finora.Muted,
             )
 
-            GlassCard(Modifier.fillMaxWidth()) {
+            if (!editing) GlassCard(Modifier.fillMaxWidth()) {
                 Text("Have the PDF?", style = MaterialTheme.typography.titleSmall, color = Finora.Text)
                 Text(
                     "Finora reads the seller, amount, GST and date. Check them before saving. The PDF is not stored.",
@@ -301,7 +327,8 @@ fun AddBillScreen(onBack: () -> Unit, viewModel: AddBillViewModel = hiltViewMode
         }
         Row(Modifier.navigationBarsPadding().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SecondaryButton("Cancel", Modifier.weight(1f), onClick = onBack)
-            PrimaryButton("Save bill", Modifier.weight(1.4f), loading = state.saving, onClick = viewModel::save)
+            PrimaryButton(if (editing) "Save changes" else "Save bill", Modifier.weight(1.4f), loading = state.saving,
+                enabled = !state.loadingBill, onClick = viewModel::save)
         }
     }
 
@@ -318,7 +345,7 @@ fun AddBillScreen(onBack: () -> Unit, viewModel: AddBillViewModel = hiltViewMode
                         if (target == DateTarget.BILL) viewModel.setDate(date) else viewModel.edit { copy(loanSanctionedOn = date) }
                     }
                     dateTarget = null
-                }) { Text("OK", color = Finora.Mint) }
+                }) { Text("OK", color = Finora.Accent) }
             },
             dismissButton = { TextButton(onClick = { dateTarget = null }) { Text("Cancel", color = Finora.Text) } },
         ) { DatePicker(pickerState) }
@@ -342,14 +369,67 @@ private fun CategoryPicker(selected: String, onSelect: (String) -> Unit) {
                 onClick = { open = true },
                 trailing = { Icon(Icons.Outlined.ExpandMore, null, tint = Finora.Muted) },
             )
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Finora.SurfaceRaised) {
-                Categories.ALL.forEach { c ->
-                    DropdownMenuItem(
-                        leadingIcon = { Icon(Categories.icon(c), null, tint = Finora.Mint) },
-                        text = { Text(Categories.label(c), color = if (c == selected) Finora.Mint else Finora.Text) },
-                        onClick = { open = false; onSelect(c) },
-                    )
+        }
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            containerColor = Finora.SurfaceRaised,
+            title = { Text("What is this bill for?", color = Finora.Text) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Categories.ALL.forEach { c ->
+                        DropdownMenuItem(
+                            leadingIcon = { Icon(Categories.icon(c), null, tint = Finora.Accent) },
+                            text = { Text(Categories.label(c), color = if (c == selected) Finora.Accent else Finora.Text) },
+                            onClick = { open = false; onSelect(c) },
+                        )
+                    }
                 }
+            },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("Cancel", color = Finora.Accent) } },
+        )
+    }
+}
+
+/** Where the year's money went, by category. The five biggest get their own slice; the rest are grouped. */
+@Composable
+private fun SpendingDonut(bills: List<InvoiceView>, year: String, hidden: Boolean) {
+    val byCategory = bills.groupBy { it.category }
+        .map { (category, list) -> category to list.sumOf { it.amount } }
+        .filter { it.second > 0 }
+        .sortedByDescending { it.second }
+    if (byCategory.isEmpty()) return
+    val top = byCategory.take(5)
+    val rest = byCategory.drop(5).sumOf { it.second }
+    val slices = top.mapIndexed { i, (category, amount) -> DonutSlice(Categories.label(category), amount, DonutPalette[i]) } +
+        if (rest > 0) listOf(DonutSlice("Everything else", rest, DonutPalette.last())) else emptyList()
+    val total = byCategory.sumOf { it.second }
+
+    GlassCard(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            DonutChart(slices, caption = "Spent in ${TaxYears.label(year)}", value = rupees(total, hidden))
+        }
+        Spacer(Modifier.height(18.dp))
+        SectionTitle("Spending categories")
+        Spacer(Modifier.height(6.dp))
+        slices.forEach { slice ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+                    .clip(Finora.RowShape)
+                    .background(Finora.Input)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(12.dp).clip(CircleShape).background(slice.color))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(slice.label, style = MaterialTheme.typography.bodySmall, color = Finora.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(rupees(slice.value, hidden), style = MaterialTheme.typography.titleSmall, color = Finora.Text)
+                }
+                Text("${(slice.value / total * 100).roundToInt()}%", style = MaterialTheme.typography.titleSmall, color = Finora.Text)
             }
         }
     }

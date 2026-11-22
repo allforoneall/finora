@@ -49,15 +49,19 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun load(year: String) {
-        data.value = Remote.Loading
+        val cached = homeData(repository.cachedSavings(year)?.toRemote(), repository.cachedInvoices(year)?.toRemote())
+        data.value = cached?.takeIf { it is Remote.Ready } ?: Remote.Loading
         val savings = viewModelScope.async { repository.savings(year).toRemote() }
         val invoices = repository.invoices(year).toRemote()
-        val report = savings.await()
-        data.value = when {
-            report is Remote.Failed && !report.notFound -> report
-            invoices is Remote.Failed -> invoices
-            else -> Remote.Ready(HomeData(report, (invoices as Remote.Ready).value.sortedByDescending { it.invoiceDate ?: "" }))
-        }
+        val fresh = homeData(savings.await(), invoices)!!
+        if (fresh is Remote.Ready || data.value !is Remote.Ready) data.value = fresh
+    }
+
+    private fun homeData(report: Remote<SavingsReport>?, invoices: Remote<List<InvoiceView>>?): Remote<HomeData>? = when {
+        report == null || invoices == null -> null
+        report is Remote.Failed && !report.notFound -> report
+        invoices is Remote.Failed -> invoices
+        else -> Remote.Ready(HomeData(report, (invoices as Remote.Ready).value.sortedByDescending { it.invoiceDate ?: "" }))
     }
 
     fun retry() = viewModelScope.launch { load(session.year.value) }

@@ -6,6 +6,7 @@ import com.mark1.tax.form16.ExtractedForm16;
 import com.mark1.tax.form16.Form16Layout;
 import com.mark1.tax.form16.Form16ParseException;
 import com.mark1.tax.form16.Form16Parser;
+import com.mark1.tax.formats.Form16Formats;
 import com.mark1.tax.training.TrainingStore;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -30,11 +31,13 @@ public class ProfileController {
     private final ProfileService profiles;
     private final Form16Parser parser;
     private final TrainingStore training;
+    private final Form16Formats formats;
 
-    public ProfileController(ProfileService profiles, Form16Parser parser, TrainingStore training) {
+    public ProfileController(ProfileService profiles, Form16Parser parser, TrainingStore training, Form16Formats formats) {
         this.profiles = profiles;
         this.parser = parser;
         this.training = training;
+        this.formats = formats;
     }
 
     @GetMapping("/profile")
@@ -70,7 +73,8 @@ public class ProfileController {
         Long userId = CurrentUser.id(jwt);
         String layout = Form16Layout.fingerprint(text);
         ProfileService.ProfileView saved = profiles.saveFromForm16(userId, year, form.suggestedProfile(),
-                form.maskedPan(), form.employerName().value(), layout);
+                form.salarySection17_1().value() != null, form.maskedPan(), form.employerName().value(), layout);
+        formats.record(userId, year, form);
         boolean stored = training.storeIfConsented(userId, year, pdf, password, form, layout).isPresent();
         return new Form16Upload(form, saved, stored);
     }

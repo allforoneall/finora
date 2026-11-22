@@ -25,8 +25,10 @@ class UserKeyServiceTest {
 
     @Test
     void eachUsersDataOnlyOpensWithThatUsersKey() {
-        Long alice = accounts.register("k" + UUID.randomUUID().toString().substring(0, 18), "password123", "A", null).getId();
-        Long bob = accounts.register("k" + UUID.randomUUID().toString().substring(0, 18), "password123", "B", null).getId();
+        String aliceName = "k" + UUID.randomUUID().toString().substring(0, 18);
+        String bobName = "k" + UUID.randomUUID().toString().substring(0, 18);
+        Long alice = accounts.register(aliceName, "Tax-Saver-2024", "A", aliceName + "@example.com", null, "9876543210").getId();
+        Long bob = accounts.register(bobName, "Tax-Saver-2024", "B", bobName + "@example.com", null, "9876543210").getId();
         byte[] secret = "form 16 bytes".getBytes(StandardCharsets.UTF_8);
 
         String sealed = keys.encrypt(alice, secret);

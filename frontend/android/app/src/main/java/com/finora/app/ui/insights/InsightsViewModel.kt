@@ -60,19 +60,31 @@ class InsightsViewModel @Inject constructor(
     }
 
     private suspend fun load(year: String) {
-        data.value = Remote.Loading
+        val cached = insights(year, repository.cachedSavings(year)?.toRemote(), repository.cachedInvoices(year)?.toRemote())
+        if (cached is Remote.Ready) show(year, cached) else data.value = Remote.Loading
         val invoices = viewModelScope.async { repository.invoices(year).toRemote() }
         val report = repository.savings(year).toRemote()
-        val bills = invoices.await()
-        data.value = when {
-            report is Remote.Failed -> report
-            bills is Remote.Failed -> bills
-            else -> {
-                val monthly = monthlyTotals(year, (bills as Remote.Ready).value)
-                month.value = monthly.indices.maxByOrNull { monthly[it] }?.takeIf { monthly[it] > 0 }
-                Remote.Ready(InsightsData((report as Remote.Ready).value, monthly))
-            }
+        val fresh = insights(year, report, invoices.await())!!
+        if (fresh is Remote.Ready) show(year, fresh) else if (data.value !is Remote.Ready) data.value = fresh
+    }
+
+    private var shownYear: String? = null
+
+    /** Picks the busiest month only for a newly shown year, so a refresh keeps the user's choice. */
+    private fun show(year: String, ready: Remote.Ready<InsightsData>) {
+        if (shownYear != year || data.value !is Remote.Ready) {
+            val monthly = ready.value.monthly
+            month.value = monthly.indices.maxByOrNull { monthly[it] }?.takeIf { monthly[it] > 0 }
+            shownYear = year
         }
+        data.value = ready
+    }
+
+    private fun insights(year: String, report: Remote<SavingsReport>?, bills: Remote<List<InvoiceView>>?): Remote<InsightsData>? = when {
+        report == null || bills == null -> null
+        report is Remote.Failed -> report
+        bills is Remote.Failed -> bills
+        else -> Remote.Ready(InsightsData((report as Remote.Ready).value, monthlyTotals(year, (bills as Remote.Ready).value)))
     }
 
     fun retry() = viewModelScope.launch { load(session.year.value) }

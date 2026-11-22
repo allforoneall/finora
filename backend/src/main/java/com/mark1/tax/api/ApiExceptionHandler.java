@@ -1,6 +1,10 @@
 package com.mark1.tax.api;
 
 import com.mark1.tax.account.AccountService;
+import com.mark1.tax.account.PasswordPolicy;
+import com.mark1.tax.account.PhoneNumbers;
+import com.mark1.tax.otp.OtpService;
+import com.mark1.tax.security.TooManyRequestsException;
 import com.mark1.tax.form16.Form16ParseException;
 import com.mark1.tax.form16.Form16PasswordException;
 import com.mark1.tax.pan.PanCheckService;
@@ -43,6 +47,16 @@ public class ApiExceptionHandler {
         return ResponseEntity.badRequest().body(new ApiError(exception.getMessage()));
     }
 
+    @ExceptionHandler(com.mark1.tax.planner.PlannerController.PlannerInputException.class)
+    public ResponseEntity<ApiError> plannerInput(RuntimeException exception) {
+        return ResponseEntity.badRequest().body(new ApiError(exception.getMessage()));
+    }
+
+    @ExceptionHandler(com.mark1.tax.planner.market.AmfiNavService.NavUnavailableException.class)
+    public ResponseEntity<ApiError> navDown(RuntimeException exception) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ApiError(exception.getMessage()));
+    }
+
     @ExceptionHandler(PincodeService.InvalidPincodeException.class)
     public ResponseEntity<ApiError> badPincode(PincodeService.InvalidPincodeException exception) {
         return ResponseEntity.badRequest().body(new ApiError(exception.getMessage()));
@@ -66,6 +80,30 @@ public class ApiExceptionHandler {
     @ExceptionHandler(AccountService.BadLoginException.class)
     public ResponseEntity<ApiError> badLogin(AccountService.BadLoginException exception) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ApiError(exception.getMessage()));
+    }
+
+    @ExceptionHandler({PhoneNumbers.InvalidPhoneException.class, PasswordPolicy.WeakPasswordException.class,
+            AccountService.WrongPasswordException.class, OtpService.InvalidCodeException.class,
+            AccountService.NoDestinationException.class})
+    public ResponseEntity<ApiError> badAccountInput(RuntimeException exception) {
+        return ResponseEntity.badRequest().body(new ApiError(exception.getMessage()));
+    }
+
+    @ExceptionHandler(AccountService.AlreadyVerifiedException.class)
+    public ResponseEntity<ApiError> alreadyVerified(AccountService.AlreadyVerifiedException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(exception.getMessage()));
+    }
+
+    @ExceptionHandler(OtpService.ChannelUnavailableException.class)
+    public ResponseEntity<ApiError> channelUnavailable(OtpService.ChannelUnavailableException exception) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ApiError(exception.getMessage()));
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ApiError> tooMany(TooManyRequestsException exception) {
+        long seconds = Math.max(1, exception.getRetryAfter().toSeconds());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", Long.toString(seconds))
+                .body(new ApiError(exception.getMessage(), ApiError.RATE_LIMITED));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

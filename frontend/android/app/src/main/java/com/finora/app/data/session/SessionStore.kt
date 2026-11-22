@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -43,6 +44,13 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
 
     val displayName: Flow<String?> = store.data.map { it[NAME] }
 
+    /** Per device, and kept on sign-out, so the tour only starts by itself the first time. */
+    val tourSeen: StateFlow<Boolean> = store.data.map { it[TOUR_SEEN] ?: false }
+        .stateIn(scope, SharingStarted.Eagerly, initial[TOUR_SEEN] ?: false)
+
+    val advisorTourSeen: StateFlow<Boolean> = store.data.map { it[ADVISOR_TOUR_SEEN] ?: false }
+        .stateIn(scope, SharingStarted.Eagerly, initial[ADVISOR_TOUR_SEEN] ?: false)
+
     suspend fun signIn(token: String, name: String?) {
         store.edit {
             it[TOKEN] = token
@@ -50,7 +58,18 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
-    suspend fun signOut() {
+    private val _notice = MutableStateFlow<String?>(null)
+
+    /** One-off message for the sign-in screen, e.g. why the user was signed out. Not persisted. */
+    val notice: StateFlow<String?> = _notice
+
+    fun setNotice(message: String?) {
+        _notice.value = message
+    }
+
+    /** [notice] is shown on the sign-in screen, which the app opens instead of the welcome screen. */
+    suspend fun signOut(notice: String? = null) {
+        _notice.value = notice
         store.edit {
             it.remove(TOKEN)
             it.remove(NAME)
@@ -69,11 +88,21 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
         store.edit { it[HIDE_AMOUNTS] = hide }
     }
 
+    suspend fun setTourSeen() {
+        store.edit { it[TOUR_SEEN] = true }
+    }
+
+    suspend fun setAdvisorTourSeen() {
+        store.edit { it[ADVISOR_TOUR_SEEN] = true }
+    }
+
     private companion object {
         val TOKEN = stringPreferencesKey("token")
         val NAME = stringPreferencesKey("name")
         val YEAR = stringPreferencesKey("year")
         val HIDE_AMOUNTS = booleanPreferencesKey("hide_amounts")
+        val TOUR_SEEN = booleanPreferencesKey("tour_seen")
+        val ADVISOR_TOUR_SEEN = booleanPreferencesKey("advisor_tour_seen")
     }
 }
 

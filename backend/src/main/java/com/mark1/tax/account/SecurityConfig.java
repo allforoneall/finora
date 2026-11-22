@@ -26,6 +26,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -46,6 +47,9 @@ public class SecurityConfig {
         return http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .headers(headers -> headers
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                        .frameOptions(frame -> frame.deny()))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/api/v1/tax/**", "/api/v1/form16/**").permitAll()
@@ -90,11 +94,32 @@ public class SecurityConfig {
     }
 
     @Bean
-    JwtDecoder jwtDecoder(SecretKey jwtKey, AdminProperties admin) {
+    JwtDecoder jwtDecoder(SecretKey jwtKey, AdminProperties admin, AppUserRepository users) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtKey).macAlgorithm(MacAlgorithm.HS256).build();
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(TokenService.ISSUER), adminTokenValidator(admin)));
+                JwtValidators.createDefaultWithIssuer(TokenService.ISSUER), adminTokenValidator(admin), userTokenValidator(users)));
         return decoder;
+    }
+
+    /** Rejects tokens of deleted accounts and tokens issued before the user's last password change or reset. */
+    static OAuth2TokenValidator<Jwt> userTokenValidator(AppUserRepository users) {
+        OAuth2Error revoked = new OAuth2Error("invalid_token", "Token is no longer valid. Sign in again.", null);
+        return jwt -> {
+            List<String> roles = jwt.getClaimAsStringList(TokenService.ROLES);
+            if (roles == null || !roles.contains(TokenService.ROLE_USER)) {
+                return OAuth2TokenValidatorResult.success();
+            }
+            Long id;
+            try {
+                id = Long.valueOf(jwt.getSubject());
+            } catch (NumberFormatException exception) {
+                return OAuth2TokenValidatorResult.failure(revoked);
+            }
+            Object claim = jwt.getClaim(TokenService.TOKEN_VERSION);
+            int version = claim instanceof Number number ? number.intValue() : 0;
+            boolean current = users.findTokenVersion(id).map(stored -> stored == version).orElse(false);
+            return current ? OAuth2TokenValidatorResult.success() : OAuth2TokenValidatorResult.failure(revoked);
+        };
     }
 
     static OAuth2TokenValidator<Jwt> adminTokenValidator(AdminProperties admin) {
@@ -112,6 +137,6 @@ public class SecurityConfig {
 
     @Bean
     PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+        return new BCryptPasswordEncoder(12);
     }
 }

@@ -204,6 +204,28 @@ class PrivacyFlowTest {
         throw new AssertionError("No feedback row for " + source + " " + field + " in " + rows);
     }
 
+    @Test
+    void partAOnlyAddsTdsWithoutWipingTheSalaryAndOtherDocumentsGetAdvice() throws Exception {
+        String user = register();
+        upload(user, Form16Samples.pdf(Form16Samples.TRACES_LAYOUT, null))
+                .andExpect(jsonPath("$.extracted.layout").value("TRACES"))
+                .andExpect(jsonPath("$.extracted.readStatus").value("COMPLETE"));
+
+        upload(user, Form16Samples.pdf(Form16Samples.PART_A_ONLY.replace("Assessment Year 2026-27", "Assessment Year 2025-26"), null))
+                .andExpect(jsonPath("$.extracted.layout").value("PART_A_ONLY"))
+                .andExpect(jsonPath("$.extracted.readStatus").value("PARTIAL"))
+                .andExpect(jsonPath("$.extracted.missing[0]").value("Gross salary"))
+                .andExpect(jsonPath("$.saved.profile.income.salarySection17_1").value(219336.0))
+                .andExpect(jsonPath("$.saved.profile.tds").value(86341.0));
+
+        mvc.perform(multipart("/api/v1/me/years/fy2024-25/form16")
+                        .file(new MockMultipartFile("file", "26as.pdf", "application/pdf",
+                                Form16Samples.pdf("Annual Tax Statement\nForm 26AS\nPART-I Details of Tax Deducted at Source", null)))
+                        .header("Authorization", user))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith("This is Form 26AS.")));
+    }
+
     private org.springframework.test.web.servlet.ResultActions upload(String user, byte[] pdf) throws Exception {
         return mvc.perform(multipart("/api/v1/me/years/fy2024-25/form16")
                         .file(new MockMultipartFile("file", "form16.pdf", "application/pdf", pdf))
@@ -223,7 +245,7 @@ class PrivacyFlowTest {
     private String register() throws Exception {
         String username = "p" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
         String response = mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + username + "\",\"password\":\"password123\",\"name\":\"Priya\"}"))
+                        .content("{\"username\":\"" + username + "\",\"password\":\"Tax-Saver-2024\",\"email\":\"" + username + "@example.com\",\"phone\":\"9876543210\",\"name\":\"Priya\"}"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return "Bearer " + json.readTree(response).get("token").asText();

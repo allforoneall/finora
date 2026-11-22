@@ -300,7 +300,7 @@ private fun Result(report: AllowanceReport) {
                 "Old ${rupees(line.exemptOld)} · New ${rupees(line.exemptNew)} of ${rupees(line.received)}" +
                     (line.section?.let { " · section $it" } ?: ""),
                 style = MaterialTheme.typography.bodySmall,
-                color = Finora.Mint,
+                color = Finora.Accent,
             )
             line.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Finora.Muted) }
             Spacer(Modifier.height(8.dp))
@@ -405,7 +405,7 @@ private fun KindPicker(kind: String, onSelect: (String) -> Unit) {
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Finora.SurfaceRaised) {
             AREA_KINDS.forEach { (key, label) ->
                 DropdownMenuItem(
-                    text = { Text(label, color = if (key == kind) Finora.Mint else Finora.Text) },
+                    text = { Text(label, color = if (key == kind) Finora.Accent else Finora.Text) },
                     onClick = { open = false; onSelect(key) },
                 )
             }

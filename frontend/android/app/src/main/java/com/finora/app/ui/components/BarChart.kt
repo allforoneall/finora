@@ -97,11 +97,11 @@ fun BarChart(
                 val by = (size.height - h - bh - 10.dp.toPx()).coerceAtLeast(0f)
                 drawRoundRect(Finora.SurfaceRaised, Offset(bx, by), Size(w, bh), CornerRadius(bh / 2))
                 drawRoundRect(
-                    Finora.Mint.copy(alpha = 0.5f), Offset(bx, by), Size(w, bh), CornerRadius(bh / 2),
+                    Finora.Accent.copy(alpha = 0.5f), Offset(bx, by), Size(w, bh), CornerRadius(bh / 2),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
                 )
                 drawText(text, topLeft = Offset(bx + 10.dp.toPx(), by + 5.dp.toPx()))
-                drawCircle(Finora.Mint, 3.5.dp.toPx(), Offset(cx, size.height - h))
+                drawCircle(Finora.Accent, 3.5.dp.toPx(), Offset(cx, size.height - h))
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {

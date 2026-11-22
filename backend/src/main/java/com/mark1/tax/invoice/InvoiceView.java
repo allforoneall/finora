@@ -19,13 +19,17 @@ public record InvoiceView(
         Integer donationPercent,
         boolean donationCapped,
         String note,
-        Instant createdAt
+        Instant createdAt,
+        LocalDate loanSanctionedOn,
+        boolean repairLoan,
+        boolean severeDisability
 ) {
 
     static InvoiceView of(Invoice invoice) {
         return new InvoiceView(invoice.getId(), invoice.getTaxYear(), invoice.getCategory(), invoice.getSeller(),
                 invoice.getSellerGstin(), invoice.getInvoiceNumber(), invoice.getInvoiceDate(), invoice.getAmount(),
                 invoice.getGstAmount(), invoice.getPaymentMode(), invoice.isDeclaredToEmployer(),
-                invoice.getDonationPercent(), invoice.isDonationCapped(), invoice.getNote(), invoice.getCreatedAt());
+                invoice.getDonationPercent(), invoice.isDonationCapped(), invoice.getNote(), invoice.getCreatedAt(),
+                invoice.getLoanSanctionedOn(), invoice.isRepairLoan(), invoice.isSevereDisability());
     }
 }

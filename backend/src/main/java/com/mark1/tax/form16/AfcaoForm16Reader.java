@@ -277,7 +277,12 @@ final class AfcaoForm16Reader {
                 quarters,
                 List.copyOf(checks),
                 List.copyOf(warnings),
-                suggested
+                suggested,
+                ExtractedForm16.LAYOUT_AFCAO,
+                null,
+                null,
+                null,
+                null
         );
     }
 

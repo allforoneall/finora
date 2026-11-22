@@ -9,6 +9,10 @@ public record UserView(
         Long id,
         String username,
         String email,
+        boolean emailVerified,
+        String phone,
+        String phoneCountry,
+        boolean phoneVerified,
         String name,
         Instant createdAt,
         Kyc kyc
@@ -44,6 +48,9 @@ public record UserView(
         Kyc kyc = new Kyc(user.getDateOfBirth(), user.getPhone(), pan, user.getMaskedPan(), user.getPanCheck(), user.getAadhaarLast4(),
                 user.getAddressLine1(), user.getAddressLine2(), user.getCity(), user.getState(), user.getPincode(),
                 user.getKycStatus(), user.getKycNote(), user.getKycUpdatedAt());
-        return new UserView(user.getId(), user.getUsername(), user.getEmail(), user.getName(), user.getCreatedAt(), kyc);
+        PhoneNumbers.Phone mobile = user.getMobile();
+        return new UserView(user.getId(), user.getUsername(), user.getEmail(), user.isEmailVerified(),
+                mobile == null ? null : mobile.e164(), mobile == null ? null : mobile.country(), user.isPhoneVerified(),
+                user.getName(), user.getCreatedAt(), kyc);
     }
 }

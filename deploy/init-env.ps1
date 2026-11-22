@@ -18,6 +18,11 @@ $lines = @(
     "MARK1_JWT_SECRET=$([Convert]::ToBase64String((New-RandomBytes 48)))"
     "MARK1_PII_KEY=$([Convert]::ToBase64String((New-RandomBytes 32)))"
     "MARK1_ADMIN_TOKEN_ID=$([guid]::NewGuid())"
+    '# SMTP for password reset codes, e.g. smtp.gmail.com with an app password:'
+    'SMTP_HOST='
+    'SMTP_USERNAME='
+    'SMTP_PASSWORD='
+    'MAIL_FROM='
     '# For a fixed address, paste the token of a Cloudflare named tunnel and its public URL:'
     'TUNNEL_TOKEN='
     'TUNNEL_URL='

@@ -45,7 +45,11 @@ import com.finora.app.data.api.SavingsReport
 import com.finora.app.data.session.TaxYears
 import com.finora.app.ui.components.Chip
 import com.finora.app.ui.components.GlassCard
+import com.finora.app.ui.components.GlowRing
 import com.finora.app.ui.components.ListRow
+import com.finora.app.ui.components.SecondaryButton
+import com.finora.app.ui.theme.softShadow
+import androidx.compose.ui.text.style.TextAlign
 import com.finora.app.ui.components.LoadingState
 import com.finora.app.ui.components.MessageState
 import com.finora.app.ui.components.PrimaryButton
@@ -55,6 +59,8 @@ import com.finora.app.ui.components.SectionTitle
 import com.finora.app.ui.components.Tag
 import com.finora.app.ui.components.YearPicker
 import com.finora.app.ui.theme.Finora
+import com.finora.app.ui.tour.TourTarget
+import com.finora.app.ui.tour.tourTarget
 import com.finora.app.ui.util.Categories
 import com.finora.app.ui.util.greeting
 import com.finora.app.ui.util.prettyDate
@@ -82,7 +88,7 @@ fun HomeScreen(
     ) {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Avatar(state.name, onAccount)
+            Avatar(state.name, onAccount, Modifier.tourTarget(TourTarget.Account))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("${greeting()}!", style = MaterialTheme.typography.bodySmall, color = Finora.Muted)
@@ -104,16 +110,17 @@ fun HomeScreen(
                     onYear = viewModel::setYear,
                     onForm16 = onForm16,
                     onIncome = onIncome,
+                    modifier = Modifier.tourTarget(TourTarget.Hero),
                 )
                 Spacer(Modifier.height(20.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth().tourTarget(TourTarget.QuickActions), horizontalArrangement = Arrangement.SpaceBetween) {
                     QuickAction(Icons.Outlined.UploadFile, "Form 16", onForm16)
                     QuickAction(Icons.Outlined.Add, "Add bill", onAddBill)
                     QuickAction(Icons.Outlined.Tune, "Income", onIncome)
                     QuickAction(Icons.Outlined.Lightbulb, "Ideas", onIdeas)
                 }
                 Spacer(Modifier.height(20.dp))
-                GlassCard(Modifier.fillMaxWidth()) {
+                GlassCard(Modifier.fillMaxWidth().tourTarget(TourTarget.RecentBills)) {
                     SectionTitle("Recent bills") { Chip("All", onClick = onAllBills) }
                     Spacer(Modifier.height(8.dp))
                     val bills = data.value.invoices
@@ -143,22 +150,22 @@ fun HomeScreen(
 }
 
 @Composable
-private fun Avatar(name: String?, onClick: () -> Unit) {
+private fun Avatar(name: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val initials = name?.split(" ")?.filter { it.isNotBlank() }?.take(2)?.joinToString("") { it.take(1).uppercase() }
     Box(
-        Modifier
+        modifier
             .size(46.dp)
+            .softShadow(46.dp, 4.dp)
             .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(Finora.Deep, Finora.SurfaceRaised)))
-            .border(1.dp, Finora.Mint.copy(alpha = 0.5f), CircleShape)
+            .background(Finora.SurfaceRaised)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(initials?.ifBlank { null } ?: "F", style = MaterialTheme.typography.titleSmall, color = Finora.Text)
+        Text(initials?.ifBlank { null } ?: "F", style = MaterialTheme.typography.titleSmall, color = Finora.AccentSoft)
     }
 }
 
-/** The main number, styled like the wallet card in the reference: layered cards behind a glass panel. */
+/** The regime decision is the product: which regime to pick and what it saves in the ring, both taxes side by side below. */
 @Composable
 private fun HeroCard(
     year: String,
@@ -168,96 +175,116 @@ private fun HeroCard(
     onYear: (String) -> Unit,
     onForm16: () -> Unit,
     onIncome: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Box(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 26.dp)
-                .height(30.dp)
-                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .background(Brush.horizontalGradient(listOf(Color(0xFF7C6CF2), Color(0xFFE66BB4)))),
-        )
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp)
-                .offset(y = 12.dp)
-                .height(30.dp)
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(Brush.horizontalGradient(listOf(Color(0xFF2BC6E8), Finora.Mint))),
-        )
-        GlassCard(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 26.dp),
-            brush = Finora.heroBrush,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (report != null) "Estimated tax" else "Get started",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Finora.Text.copy(alpha = 0.75f),
-                    modifier = Modifier.weight(1f),
-                )
-                YearPicker(year, onYear)
-            }
-            Spacer(Modifier.height(10.dp))
-            if (report == null) {
-                Text("Add your income", style = MaterialTheme.typography.headlineMedium, color = Finora.Text)
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (report != null) "Your best tax regime" else "Old or new regime?",
+                style = MaterialTheme.typography.labelSmall,
+                color = Finora.Muted,
+                modifier = Modifier.weight(1f),
+            )
+            YearPicker(year, onYear)
+        }
+        Spacer(Modifier.height(22.dp))
+        if (report == null) {
+            GlowRing {
+                Text("Find the regime", style = MaterialTheme.typography.titleMedium, color = Finora.Text)
+                Text("that costs you less", style = MaterialTheme.typography.titleMedium, color = Finora.Text)
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    "Upload your Form 16 or enter your salary to see your tax under both regimes.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Finora.Text.copy(alpha = 0.7f),
-                )
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PrimaryButton("Upload Form 16", Modifier.weight(1f), onClick = onForm16)
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(54.dp)
-                            .clip(Finora.PillShape)
-                            .border(1.dp, Finora.Mint.copy(alpha = 0.6f), Finora.PillShape)
-                            .clickable(onClick = onIncome),
-                        contentAlignment = Alignment.Center,
-                    ) { Text("Enter manually", style = MaterialTheme.typography.labelLarge, color = Finora.Mint) }
-                }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(rupees(report.bestTaxWithInvoices, hidden), style = MaterialTheme.typography.displaySmall, color = Finora.Text)
-                    Spacer(Modifier.width(10.dp))
-                    Icon(
-                        if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                        if (hidden) "Show amounts" else "Hide amounts",
-                        tint = Finora.Text,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable(onClick = onToggleHidden)
-                            .padding(6.dp)
-                            .size(22.dp),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Tag("${regimeLabel(report.recommendedRegime)} is cheaper")
-                    Spacer(Modifier.width(8.dp))
-                    if (report.totalSaving > 0) {
-                        Tag("Bills save ${rupees(report.totalSaving, hidden)}", Finora.MintSoft)
-                    }
-                }
-                val other = if (report.recommendedRegime == "NEW") report.withInvoices.oldRegime else report.withInvoices.newRegime
-                val gap = other.totalTaxLiability - report.bestTaxWithInvoices
-                if (gap > 0) {
-                    Spacer(Modifier.height(10.dp))
+                Text("Both regimes, every deduction", style = MaterialTheme.typography.bodySmall, color = Finora.AccentSoft)
+            }
+            Spacer(Modifier.height(22.dp))
+            Text(
+                "Upload your Form 16 or enter your salary. We compare both regimes with every deduction you qualify for.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Finora.Muted,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PrimaryButton("Upload Form 16", Modifier.weight(1f), onClick = onForm16)
+                SecondaryButton("Enter manually", Modifier.weight(1f), onClick = onIncome)
+            }
+        } else {
+            val newTax = report.withInvoices.newRegime.totalTaxLiability
+            val oldTax = report.withInvoices.oldRegime.totalTaxLiability
+            val bestIsNew = report.recommendedRegime == "NEW"
+            val gap = (if (bestIsNew) oldTax else newTax) - report.bestTaxWithInvoices
+            Box {
+                GlowRing {
+                    Text(regimeLabel(report.recommendedRegime), style = MaterialTheme.typography.bodyMedium, color = Finora.Text)
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        "${rupees(gap, hidden)} less than the ${regimeLabel(other.regime).lowercase()}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Finora.Text.copy(alpha = 0.7f),
+                        rupees(if (gap > 0) gap else report.bestTaxWithInvoices, hidden),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = Finora.Text,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (gap > 0) "saved this year" else "tax in either regime",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Finora.AccentSoft,
+                        textAlign = TextAlign.Center,
                     )
                 }
+                Column(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 6.dp, y = 4.dp)
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(if (Finora.palette.dark) Finora.SurfaceRaised else Finora.Text)
+                        .clickable(onClick = onToggleHidden),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    val onPill = if (Finora.palette.dark) Finora.Text else Finora.Background
+                    Icon(
+                        if (hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                        null,
+                        tint = onPill,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(if (hidden) "Show" else "Hide", style = MaterialTheme.typography.labelSmall, color = onPill)
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                RegimeTile("New regime", rupees(newTax, hidden), best = bestIsNew, Modifier.weight(1f))
+                RegimeTile("Old regime", rupees(oldTax, hidden), best = !bestIsNew, Modifier.weight(1f))
+            }
+            if (report.totalSaving > 0) {
+                Spacer(Modifier.height(12.dp))
+                Tag("Your bills cut ${rupees(report.totalSaving, hidden)} of tax", Finora.Mint)
             }
         }
+    }
+}
+
+@Composable
+private fun RegimeTile(label: String, tax: String, best: Boolean, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .softShadow(18.dp, 4.dp)
+            .clip(Finora.RowShape)
+            .background(Finora.Surface)
+            .then(if (best) Modifier.border(1.5.dp, Finora.Accent, Finora.RowShape) else Modifier)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = Finora.Muted)
+            if (best) {
+                Spacer(Modifier.width(6.dp))
+                Text("BEST", style = MaterialTheme.typography.labelSmall, color = Finora.OnAccent, modifier = Modifier
+                    .clip(Finora.PillShape)
+                    .background(Finora.Accent)
+                    .padding(horizontal = 6.dp, vertical = 1.dp))
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(tax, style = MaterialTheme.typography.titleLarge, color = Finora.Text)
+        Text("total tax", style = MaterialTheme.typography.bodySmall, color = Finora.Muted)
     }
 }

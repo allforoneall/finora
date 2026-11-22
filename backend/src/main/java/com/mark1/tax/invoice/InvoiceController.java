@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -78,6 +79,24 @@ public class InvoiceController {
     @GetMapping("/api/v1/me/years/{year}/invoices")
     public List<InvoiceView> list(@AuthenticationPrincipal Jwt jwt, @PathVariable String year) {
         return savings.invoices(CurrentUser.id(jwt), year);
+    }
+
+    /** Replaces a saved bill. {@code moveTo} moves it to another tax year, e.g. when its date was corrected. */
+    @PutMapping("/api/v1/me/years/{year}/invoices/{id}")
+    @Transactional
+    public InvoiceView update(@AuthenticationPrincipal Jwt jwt, @PathVariable String year, @PathVariable Long id,
+                              @RequestParam(value = "moveTo", required = false) String moveTo,
+                              @Valid @RequestBody InvoiceRequest request) {
+        Long userId = CurrentUser.id(jwt);
+        Invoice invoice = invoices.findByIdAndUserIdAndTaxYear(id, userId, year)
+                .orElseThrow(InvoiceNotFoundException::new);
+        String target = moveTo == null || moveTo.isBlank() ? year : moveTo;
+        rules.require(target);
+        invoice.update(target, request);
+        if (request.category() == InvoiceCategory.RENT && request.rentMetro() != null) {
+            profiles.setMetro(userId, target, request.rentMetro());
+        }
+        return InvoiceView.of(invoices.save(invoice));
     }
 
     @DeleteMapping("/api/v1/me/years/{year}/invoices/{id}")

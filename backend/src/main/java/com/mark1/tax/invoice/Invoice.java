@@ -80,6 +80,12 @@ public class Invoice {
 
     public Invoice(Long userId, String taxYear, InvoiceRequest request) {
         this.userId = userId;
+        this.createdAt = Instant.now();
+        update(taxYear, request);
+    }
+
+    /** Replaces every field the user enters; the owner and creation time stay. */
+    public void update(String taxYear, InvoiceRequest request) {
         this.taxYear = taxYear;
         this.category = request.category();
         this.seller = request.seller();
@@ -98,7 +104,6 @@ public class Invoice {
         this.loanSanctionedOn = request.loanSanctionedOn();
         this.repairLoan = Boolean.TRUE.equals(request.repairLoan());
         this.severeDisability = Boolean.TRUE.equals(request.severeDisability());
-        this.createdAt = Instant.now();
     }
 
     public LocalDate getLoanSanctionedOn() {

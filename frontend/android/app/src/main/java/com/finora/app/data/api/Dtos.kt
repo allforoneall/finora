@@ -12,11 +12,31 @@ data class RegisterRequest(
     val username: String,
     val password: String,
     val name: String,
-    val email: String? = null,
+    val email: String,
+    /** Indian mobile; the backend accepts 9876543210, 09876543210 or +91 98765 43210. */
+    val phone: String,
+    val phoneCountry: String = "IN",
 )
 
+/** [username] may also be the account's email address. */
 @Serializable
 data class LoginRequest(val username: String, val password: String)
+
+/** [identifier] is the username or email; [channel] is EMAIL or SMS. */
+@Serializable
+data class ForgotPasswordRequest(val identifier: String, val channel: String = "EMAIL")
+
+@Serializable
+data class ResetPasswordRequest(val identifier: String, val code: String, val newPassword: String)
+
+@Serializable
+data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)
+
+@Serializable
+data class VerifyCodeRequest(val code: String)
+
+@Serializable
+data class MessageResponse(val message: String? = null)
 
 @Serializable
 data class TokenResponse(val token: String, val expiresAt: String? = null, val user: UserView)
@@ -29,6 +49,11 @@ data class UserView(
     val name: String? = null,
     val createdAt: String? = null,
     val kyc: Kyc? = null,
+    val emailVerified: Boolean = false,
+    /** E.164, e.g. +919876543210. */
+    val phone: String? = null,
+    val phoneCountry: String? = null,
+    val phoneVerified: Boolean = false,
 )
 
 @Serializable
@@ -378,6 +403,9 @@ data class InvoiceView(
     val donationCapped: Boolean = false,
     val note: String? = null,
     val createdAt: String? = null,
+    val loanSanctionedOn: String? = null,
+    val repairLoan: Boolean = false,
+    val severeDisability: Boolean = false,
 )
 
 @Serializable
@@ -447,6 +475,11 @@ data class ExtractedForm16(
     val tds: Field<Double> = Field(),
     val checks: List<ConsistencyCheck> = emptyList(),
     val warnings: List<String> = emptyList(),
+    /** TRACES, AFCAO, GENERIC (read by its labels) or PART_A_ONLY. */
+    val layout: String? = null,
+    /** COMPLETE, or PARTIAL when [missing] is not empty or a check failed. */
+    val readStatus: String? = null,
+    val missing: List<String> = emptyList(),
 )
 
 @Serializable

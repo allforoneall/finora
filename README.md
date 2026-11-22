@@ -158,9 +158,14 @@ Requests are grouped as **Health**, **Auth**, **Me** (needs a user token), **Adm
 
 ### Step 5 – Create a user account
 
-1. **Auth → Register**. If `username` is empty, a unique one is generated. The token and `userId` are saved into the collection variables automatically. Expected: **201**.
-2. **Auth → Login**. Same username and password. Expected: **200**.
-3. **Me → Account → Get my account**. Shows the user with `kyc.status = PENDING`.
+1. **Auth → Register**. If `username` is empty, a unique one is generated. Email and an Indian mobile number are required. The token and `userId` are saved into the collection variables automatically. Expected: **201**.
+2. **Auth → Login**. Same username (or email) and password. Expected: **200**.
+3. **Me → Account → Get my account**. Shows the user with `kyc.status = PENDING`, `emailVerified = false` and the mobile number as `+91…`.
+4. **Auth → Forgot password (send code)**, then copy the 6-digit code into the `otpCode` variable and run **Auth → Reset password with code**. Expected: **202**, then **204**. Without an SMTP server, the local profile writes the code to the backend log (`DEV ONLY, email not sent`).
+
+To send real emails, set `SPRING_MAIL_HOST`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` and `MARK1_MAIL_FROM` (port 587 with STARTTLS by default; `SPRING_MAIL_PORT` to change it). In `deploy/.env` the names are `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM`. A Gmail account with an app password, or the free tier of Brevo, is enough to start.
+
+Codes by SMS are refused with **503** until a provider is added: implement `com.mark1.tax.otp.SmsSender` as a `@Primary` bean. Indian SMS needs a DLT-registered sender ID and template, which the provider (MSG91, 2Factor, Twilio, ...) helps set up; every provider charges per message.
 
 ### Step 6 – Save KYC details
 
@@ -340,7 +345,10 @@ Both readers run the same kind of cross-checks (for example gross total income �
 | GET | `/api/v1/tax/rules/{year}` | none |
 | POST | `/api/v1/form16/parse` | none |
 | POST | `/api/v1/auth/register`, `/api/v1/auth/login` | none |
+| POST | `/api/v1/auth/password/forgot`, `/api/v1/auth/password/reset` | none |
 | GET / DELETE | `/api/v1/me` | user |
+| PUT | `/api/v1/me/password` | user |
+| POST | `/api/v1/me/verification/{email\|sms}` · `/confirm` | user |
 | PUT | `/api/v1/me/kyc` | user |
 | GET / PUT | `/api/v1/me/years/{year}/profile` | user |
 | POST | `/api/v1/me/years/{year}/form16` | user |
@@ -360,7 +368,9 @@ Both readers run the same kind of cross-checks (for example gross total income �
 | PUT | `/api/v1/admin/users/{id}/kyc-status` | admin |
 | GET | `/api/v1/admin/users/{id}/years/{year}/profile` · `/invoices` · `/savings` | admin |
 
-Send tokens as `Authorization: Bearer <token>`. User tokens last 7 days and admin tokens 365 days.
+Send tokens as `Authorization: Bearer <token>`. User tokens last 7 days and admin tokens 365 days. Changing or resetting the password, or deleting the account, makes all of that user's earlier tokens return 401.
+
+Abuse limits: `/api/v1/auth/**` accepts 30 requests a minute per IP (`mark1.security.auth-requests-per-minute`); 5 wrong passwords in a row lock an account for 15 minutes; one-time codes last 10 minutes and 5 guesses, with at most one code a minute and 5 an hour per account. All of these answer **429** with a `Retry-After` header and `"code": "RATE_LIMITED"`.
 
 ---
 
@@ -390,7 +400,9 @@ Send tokens as `Authorization: Bearer <token>`. User tokens last 7 days and admi
 - Invoice PDFs are read in memory and never stored. A Form 16 PDF and its complete parser JSON are stored in MongoDB only with the user's `FORM16_TRAINING` consent. The PDF and the identity fields are encrypted with that user's own key (AES-256-GCM, bound to the user id). The copy is deleted when the user withdraws consent, deletes their account, or the retention period ends. The PDF password is never stored.
 - Correction feedback and recommendation events need `PRODUCT_ANALYTICS` consent and are stored without user ids.
 - PAN is stored encrypted (AES-256-GCM). Users see only the masked form.
+- Mobile number, date of birth, address lines and Aadhaar last 4 are also stored encrypted with the same key (`enc:` prefix in `app_user`). Rows saved before this was added are encrypted at the next startup. Email, username and name stay readable because sign-in, password reset and admin search look them up.
 - Only the last 4 digits of Aadhaar are stored.
-- Passwords are stored only as BCrypt hashes.
+- Passwords are stored only as BCrypt hashes (cost 12). They need at least 8 characters with a letter and a number, and may not be a common password or contain the username or email.
+- One-time codes are stored only as an HMAC keyed by `MARK1_PII_KEY` and are bound to the email or number they were sent to.
 - Real Form 16 files (`F16_*.pdf`) and `config/application-local.yml` are gitignored.
 - Tax figures are estimates. Confirm with a Chartered Accountant or the e-filing portal before filing.

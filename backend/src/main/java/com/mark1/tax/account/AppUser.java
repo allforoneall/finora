@@ -2,6 +2,7 @@ package com.mark1.tax.account;
 
 import com.mark1.tax.pan.PanCheck;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -10,6 +11,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -37,9 +39,32 @@ public class AppUser {
     private Instant createdAt;
 
     @Column(name = "date_of_birth")
+    @Convert(converter = EncryptedDateConverter.class)
     private LocalDate dateOfBirth;
 
+    @Convert(converter = EncryptedStringConverter.class)
     private String phone;
+
+    @Column(name = "phone_country")
+    private String phoneCountry;
+
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified;
+
+    @Column(name = "phone_verified", nullable = false)
+    private boolean phoneVerified;
+
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion;
+
+    @Column(name = "failed_logins", nullable = false)
+    private int failedLogins;
+
+    @Column(name = "locked_until")
+    private Instant lockedUntil;
+
+    @Column(name = "password_changed_at")
+    private Instant passwordChangedAt;
 
     @Column(name = "pan_encrypted")
     private String panEncrypted;
@@ -52,12 +77,15 @@ public class AppUser {
     private PanCheck panCheck;
 
     @Column(name = "aadhaar_last4")
+    @Convert(converter = EncryptedStringConverter.class)
     private String aadhaarLast4;
 
     @Column(name = "address_line1")
+    @Convert(converter = EncryptedStringConverter.class)
     private String addressLine1;
 
     @Column(name = "address_line2")
+    @Convert(converter = EncryptedStringConverter.class)
     private String addressLine2;
 
     private String city;
@@ -79,19 +107,63 @@ public class AppUser {
     protected AppUser() {
     }
 
-    public AppUser(String username, String email, String name, String passwordHash) {
+    public AppUser(String username, String email, String name, String passwordHash, PhoneNumbers.Phone phone) {
         this.username = username;
         this.email = email;
         this.name = name;
         this.passwordHash = passwordHash;
         this.createdAt = Instant.now();
+        this.passwordChangedAt = this.createdAt;
+        this.phoneCountry = phone.country();
+        this.phone = phone.number();
     }
 
-    void updateKyc(String name, LocalDate dateOfBirth, String phone, String panEncrypted, String maskedPan, PanCheck panCheck,
+    boolean isLocked(Instant now) {
+        return lockedUntil != null && lockedUntil.isAfter(now);
+    }
+
+    /** Returns true when this failure locked the account. */
+    boolean recordFailedLogin(int maxFailures, Duration lockFor, Instant now) {
+        failedLogins++;
+        if (failedLogins >= maxFailures) {
+            failedLogins = 0;
+            lockedUntil = now.plus(lockFor);
+            return true;
+        }
+        return false;
+    }
+
+    void recordSuccessfulLogin() {
+        failedLogins = 0;
+        lockedUntil = null;
+    }
+
+    /** Also signs the user out everywhere: tokens carry the version they were issued with. */
+    void changePassword(String passwordHash) {
+        this.passwordHash = passwordHash;
+        this.tokenVersion++;
+        this.passwordChangedAt = Instant.now();
+        this.failedLogins = 0;
+        this.lockedUntil = null;
+    }
+
+    void markEmailVerified() {
+        this.emailVerified = true;
+    }
+
+    void markPhoneVerified() {
+        this.phoneVerified = true;
+    }
+
+    void updateKyc(String name, LocalDate dateOfBirth, PhoneNumbers.Phone phone, String panEncrypted, String maskedPan, PanCheck panCheck,
                    String aadhaarLast4, String addressLine1, String addressLine2, String city, String state, String pincode) {
         this.name = name;
         this.dateOfBirth = dateOfBirth;
-        this.phone = phone;
+        if (!phone.number().equals(this.phone) || !phone.country().equals(this.phoneCountry)) {
+            this.phoneVerified = false;
+        }
+        this.phone = phone.number();
+        this.phoneCountry = phone.country();
         this.panEncrypted = panEncrypted;
         this.maskedPan = maskedPan;
         this.panCheck = panCheck;
@@ -142,6 +214,31 @@ public class AppUser {
 
     public String getPhone() {
         return phone;
+    }
+
+    public String getPhoneCountry() {
+        return phoneCountry;
+    }
+
+    /** Null for accounts created before a phone was required and without KYC. */
+    public PhoneNumbers.Phone getMobile() {
+        return phone == null ? null : new PhoneNumbers.Phone(phoneCountry == null ? PhoneNumbers.DEFAULT_COUNTRY : phoneCountry, phone);
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public boolean isPhoneVerified() {
+        return phoneVerified;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
+    }
+
+    public Instant getLockedUntil() {
+        return lockedUntil;
     }
 
     public String getPanEncrypted() {

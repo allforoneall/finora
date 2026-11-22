@@ -16,6 +16,11 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     boolean existsByEmail(String email);
 
+    Optional<AppUser> findByEmail(String email);
+
+    @Query("select u.tokenVersion from AppUser u where u.id = :id")
+    Optional<Integer> findTokenVersion(@Param("id") Long id);
+
     @Query("""
             select u from AppUser u
             where lower(u.username) like :term or lower(u.email) like :term or lower(u.name) like :term

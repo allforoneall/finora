@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -24,9 +25,11 @@ public class PiiCipher {
     private static final Logger log = LoggerFactory.getLogger(PiiCipher.class);
     private static final int IV_BYTES = 12;
     private static final int TAG_BITS = 128;
+    private static final String MAC_ALGORITHM = "HmacSHA256";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final SecretKey key;
+    private final SecretKey macKey;
 
     public PiiCipher(@Value("${mark1.pii.key:}") String base64Key) {
         byte[] bytes;
@@ -41,6 +44,22 @@ public class PiiCipher {
             }
         }
         this.key = new SecretKeySpec(bytes, "AES");
+        this.macKey = new SecretKeySpec(hmac(new SecretKeySpec(bytes, MAC_ALGORITHM), "mark1-mac-key"), MAC_ALGORITHM);
+    }
+
+    /** Keyed hash for values that must be compared but never read back, such as one-time codes. */
+    public byte[] mac(String value) {
+        return hmac(macKey, value);
+    }
+
+    private static byte[] hmac(SecretKey key, String value) {
+        try {
+            Mac mac = Mac.getInstance(MAC_ALGORITHM);
+            mac.init(key);
+            return mac.doFinal(value.getBytes(StandardCharsets.UTF_8));
+        } catch (GeneralSecurityException exception) {
+            throw new IllegalStateException("Could not compute HMAC.", exception);
+        }
     }
 
     public String encrypt(String plain) {

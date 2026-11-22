@@ -44,11 +44,14 @@ public class ProfileService {
     }
 
     @Transactional
-    public ProfileView saveFromForm16(Long userId, String year, TaxProfile extracted, String maskedPan, String employer, String layout) {
+    /** {@code salaryRead} is false for a Form 16 with only Part A, whose TDS is added to the salary already entered. */
+    public ProfileView saveFromForm16(Long userId, String year, TaxProfile extracted, boolean salaryRead,
+                                      String maskedPan, String employer, String layout) {
         rules.require(year);
         SavedProfile saved = profiles.findByUserIdAndTaxYear(userId, year)
                 .orElseGet(() -> new SavedProfile(userId, year));
-        TaxProfile forYear = forYear(year, saved.getProfileJson() == null ? extracted : keepAnswers(extracted, read(saved.getProfileJson())));
+        TaxProfile forYear = forYear(year, saved.getProfileJson() == null ? extracted
+                : keepAnswers(extracted, read(saved.getProfileJson()), salaryRead));
         String value = write(forYear);
         saved.update(value, "FORM16", maskedPan, employer);
         saved.extracted(value, layout);
@@ -103,11 +106,13 @@ public class ProfileService {
     }
 
     /** Answers a Form 16 can't contain survive a new upload. */
-    private static TaxProfile keepAnswers(TaxProfile extracted, TaxProfile previous) {
-        return new TaxProfile(extracted.year(), extracted.ageGroup(), extracted.resident(),
+    private static TaxProfile keepAnswers(TaxProfile extracted, TaxProfile previous, boolean salaryRead) {
+        TaxProfile figures = salaryRead ? extracted : previous;
+        return new TaxProfile(extracted.year(), figures.ageGroup(), extracted.resident(),
                 extracted.metro() == null ? previous.metro() : extracted.metro(),
-                extracted.selectedRegime(), extracted.income(), extracted.deductions(), extracted.tds(),
-                extracted.formDeclaredTax(),
+                figures.selectedRegime(), figures.income(), figures.deductions(),
+                extracted.tds() == null ? previous.tds() : extracted.tds(),
+                figures.formDeclaredTax(),
                 extracted.governmentEmployer() == null ? previous.governmentEmployer() : extracted.governmentEmployer(),
                 previous.disability(), previous.returnFacts(), previous.allowances());
     }

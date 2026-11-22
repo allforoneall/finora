@@ -8,6 +8,11 @@ spring:
     mongodb:
       # Add user:password@ after mongodb:// if you enable MongoDB authentication.
       uri: mongodb://127.0.0.1:27017/mark1?serverSelectionTimeoutMS=5000
+  # Optional: SMTP for password reset and verification codes. Without it, codes are written to the log locally.
+  mail:
+    host: smtp.gmail.com
+    username: tax.finora@gmail.com
+    password: uwgcjgjdtjlhswrc
 
 mark1:
   jwt:
@@ -16,3 +21,5 @@ mark1:
     key: 32-random-bytes-base64
   admin:
     token-id: any-random-uuid-change-it-to-revoke-the-admin-token
+  mail:
+    from: Finora <tax.finora@gmail.com>

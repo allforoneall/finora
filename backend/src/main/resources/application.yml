@@ -1,5 +1,11 @@
 server:
   port: 8080
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-exception: false
+    whitelabel:
+      enabled: false
 
 spring:
   application:
@@ -23,6 +29,16 @@ spring:
   data:
     mongodb:
       uri: ${MARK1_MONGO_URI:mongodb://127.0.0.1:27017/mark1?serverSelectionTimeoutMS=5000}
+  # SMTP for one-time codes. Set SPRING_MAIL_HOST, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD (and SPRING_MAIL_PORT if not 587).
+  mail:
+    port: 587
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.starttls.enable]": true
+      "[mail.smtp.starttls.required]": true
+      "[mail.smtp.connectiontimeout]": 10000
+      "[mail.smtp.timeout]": 10000
+      "[mail.smtp.writetimeout]": 10000
 
 mark1:
   jwt:
@@ -33,6 +49,13 @@ mark1:
   admin:
     token-id: ${MARK1_ADMIN_TOKEN_ID:}
     token-validity: 365d
+  mail:
+    from: ${MARK1_MAIL_FROM:}
+  otp:
+    # Writes codes to the log when no SMTP server or SMS provider is set. Never enable in production.
+    log-codes: false
+  security:
+    auth-requests-per-minute: 30
 
 management:
   endpoints:
@@ -40,6 +63,10 @@ management:
       exposure:
         include: health
       base-path: /actuator
+  health:
+    # SMTP is optional (codes fall back to "not configured"), so it must not mark the service down.
+    mail:
+      enabled: false
 
 logging:
   level:
@@ -53,3 +80,7 @@ spring:
     import:
       - optional:file:./config/application-local.yml
       - optional:file:./backend/config/application-local.yml
+
+mark1:
+  otp:
+    log-codes: true

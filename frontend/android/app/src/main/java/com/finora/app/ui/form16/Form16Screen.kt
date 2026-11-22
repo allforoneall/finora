@@ -26,6 +26,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -162,7 +165,7 @@ class Form16ViewModel @Inject constructor(
 }
 
 @Composable
-fun Form16Screen(onBack: () -> Unit, viewModel: Form16ViewModel = hiltViewModel()) {
+fun Form16Screen(onBack: () -> Unit, onIncome: () -> Unit, viewModel: Form16ViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) viewModel.pickFile(uri)
@@ -182,7 +185,7 @@ fun Form16Screen(onBack: () -> Unit, viewModel: Form16ViewModel = hiltViewModel(
             if (result != null) {
                 Summary(result)
             } else {
-                GlassCard(Modifier.fillMaxWidth(), brush = Finora.heroBrush) {
+                GlassCard(Modifier.fillMaxWidth(), hero = true) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconBadge(Icons.Outlined.Description, size = 52.dp)
                         Spacer(Modifier.width(14.dp))
@@ -211,7 +214,7 @@ fun Form16Screen(onBack: () -> Unit, viewModel: Form16ViewModel = hiltViewModel(
                 if (state.locked) {
                     GlassCard(Modifier.fillMaxWidth()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Lock, null, tint = Finora.Mint)
+                            Icon(Icons.Outlined.Lock, null, tint = Finora.Accent)
                             Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("This PDF is password protected", style = MaterialTheme.typography.titleSmall, color = Finora.Text)
@@ -227,19 +230,19 @@ fun Form16Screen(onBack: () -> Unit, viewModel: Form16ViewModel = hiltViewModel(
                 }
 
                 state.training?.let { consent ->
+                    var asking by remember { mutableStateOf(false) }
                     GlassCard(Modifier.fillMaxWidth()) {
                         ToggleRow(
-                            title = "Help improve Form 16 reading",
-                            subtitle = consent.description,
+                            title = "I agree to improve Form 16 reading",
                             checked = consent.granted,
                             enabled = !state.savingConsent && !state.uploading,
-                            onChange = viewModel::setTraining,
+                            onChange = { on -> if (on) asking = true else viewModel.setTraining(false) },
                         )
-                        Text(
-                            if (consent.granted) "Optional. You can turn this off here or in Account → Privacy at any time."
-                            else "Optional. When off, the PDF is read in memory and nothing is kept.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Finora.Muted,
+                    }
+                    if (asking) {
+                        Form16TrainingDialog(
+                            onAllow = { asking = false; viewModel.setTraining(true) },
+                            onDismiss = { asking = false },
                         )
                     }
                 }
@@ -249,6 +252,11 @@ fun Form16Screen(onBack: () -> Unit, viewModel: Form16ViewModel = hiltViewModel(
         Column(Modifier.navigationBarsPadding().padding(20.dp)) {
             val busy = state.uploading || state.savingConsent
             when {
+                state.result?.extracted?.missing?.isNotEmpty() == true -> {
+                    PrimaryButton("Enter the missing figures", Modifier.fillMaxWidth(), onClick = onIncome)
+                    Spacer(Modifier.height(10.dp))
+                    SecondaryButton("Upload another", Modifier.fillMaxWidth(), onClick = viewModel::startOver)
+                }
                 state.result != null -> {
                     PrimaryButton("Done", Modifier.fillMaxWidth(), onClick = onBack)
                     Spacer(Modifier.height(10.dp))
@@ -281,7 +289,7 @@ fun Form16Screen(onBack: () -> Unit, viewModel: Form16ViewModel = hiltViewModel(
 private fun Summary(upload: Form16Upload) {
     val form = upload.extracted
     val passed = form.checks.count { it.passed }
-    GlassCard(Modifier.fillMaxWidth(), brush = Finora.heroBrush) {
+    GlassCard(Modifier.fillMaxWidth(), hero = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.CheckCircle, null, tint = Finora.Mint)
             Spacer(Modifier.width(8.dp))
@@ -295,7 +303,29 @@ private fun Summary(upload: Form16Upload) {
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (form.checks.isNotEmpty()) Tag("$passed of ${form.checks.size} checks passed", if (passed == form.checks.size) Finora.Mint else Finora.Warning)
-            if (form.newRegime.value != null) Tag(if (form.newRegime.value == true) "Filed under new regime" else "Filed under old regime", Finora.MintSoft)
+            if (form.newRegime.value != null) Tag(if (form.newRegime.value == true) "Filed under new regime" else "Filed under old regime", Finora.AccentSoft)
+        }
+    }
+    if (form.missing.isNotEmpty()) {
+        GlassCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.WarningAmber, null, tint = Finora.Warning)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (form.layout == "PART_A_ONLY") "Only Part A was in this PDF" else "Some figures could not be read",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Finora.Text,
+                )
+            }
+            Text(
+                "Everything that was read is saved. Enter these in Income so the regime comparison is right:",
+                style = MaterialTheme.typography.bodySmall,
+                color = Finora.Muted,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            form.missing.forEach {
+                Text("• $it", style = MaterialTheme.typography.bodyMedium, color = Finora.Text, modifier = Modifier.padding(top = 4.dp))
+            }
         }
     }
     GlassCard(Modifier.fillMaxWidth()) {

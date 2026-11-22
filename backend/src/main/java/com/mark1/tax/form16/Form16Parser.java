@@ -9,6 +9,7 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayOutputStream;
@@ -30,6 +31,23 @@ public class Form16Parser {
     private static final Pattern QUARTER = Pattern.compile(
             "Q([1-4])\\s+\\S+\\s+([\\d,]+\\.\\d{2})\\s+([\\d,]+\\.\\d{2})\\s+([\\d,]+\\.\\d{2})");
     static final BigDecimal TOLERANCE = BigDecimal.ONE;
+    /** Fewer readable characters than this means a scan with at most a stray page number in text. */
+    private static final int MIN_TEXT = 40;
+    private static final List<String> AMOUNT_KEYS = List.of(
+            "salary", "perquisites", "profits", "otherEmployer", "hra", "lta", "standardDeduction", "professionalTax",
+            "incomeFromSalary", "houseProperty", "otherSources", "grossTotalIncome", "taxable", "tax", "rebate",
+            "surcharge", "cess", "taxPayable", "basic", "hraReceived", "special");
+
+    private final FormatSource formats;
+
+    public Form16Parser() {
+        this(FormatSource.NONE);
+    }
+
+    @Autowired
+    public Form16Parser(FormatSource formats) {
+        this.formats = formats;
+    }
 
     public ExtractedForm16 parse(byte[] pdf, String password) {
         return parseText(extract(pdf, password));
@@ -53,20 +71,63 @@ public class Form16Parser {
         }
     }
 
+    /**
+     * Tries the TRACES (Case 1) and AFCAO (Case 2) layouts first, then any layout learned from earlier uploads
+     * (Case 4 onwards), then the label-based reader for any other employer's layout (Case 3).
+     * Documents that are not a Form 16 are rejected with advice on what to upload instead.
+     */
     public ExtractedForm16 parseText(String text) {
-        if (text == null || text.isBlank()) {
-            throw new Form16ParseException("No text could be read from this PDF. If it is a scan, enter the values manually.");
+        if (text == null || text.replaceAll("\\s+", "").length() < MIN_TEXT) {
+            throw new Form16ParseException("No text could be read from this PDF, so it is probably a scan or a photo. "
+                    + "Download the original PDF from your employer or TRACES, or enter your salary, deductions and TDS in Income.");
         }
-        if (text.contains("Form 130") || text.contains("FORM NO. 130")) {
-            throw new Form16ParseException("Form 130 is not supported yet.");
-        }
-        if (AfcaoForm16Reader.matches(text)) {
+        boolean form130 = Form16Document.isForm130(text);
+        if (!form130 && AfcaoForm16Reader.matches(text)) {
             return AfcaoForm16Reader.read(text);
         }
-        int partBAt = text.indexOf("PART B");
-        if (partBAt < 0) {
-            throw new Form16ParseException("This PDF does not look like a Form 16 with Part B.");
+        if (!form130) {
+            Form16Document.requireForm16(text);
         }
+        ExtractedForm16 traces = !form130 && text.contains("PART B") ? readTraces(text) : null;
+        if (traces != null && traces.salarySection17_1().value() != null && traces.taxableIncome().value() != null) {
+            return traces;
+        }
+        ExtractedForm16 generic = learned(text);
+        if (generic == null) {
+            generic = GenericForm16Reader.read(text);
+        }
+        ExtractedForm16 best = generic == null || (traces != null && found(traces) >= found(generic)) ? traces : generic;
+        if (best == null || found(best) == 0) {
+            throw new Form16ParseException(form130 ? Form16Document.FORM_130_UNREAD
+                    : "This looks like a Form 16, but none of its salary or tax figures could be read. "
+                    + "Enter your gross salary, deductions and TDS in Income instead.");
+        }
+        return best;
+    }
+
+    /** The reading with the learned format that fits the PDF with the most captions, or null when none fits. */
+    private ExtractedForm16 learned(String text) {
+        List<LearnedFormat> known = formats.active();
+        if (known.isEmpty()) {
+            return null;
+        }
+        List<String> lines = text.lines().map(Captions::normalise).toList();
+        return known.stream()
+                .filter(format -> GenericForm16Reader.fits(lines, format))
+                .max(java.util.Comparator.comparingInt((LearnedFormat format) -> format.captions().size())
+                        .thenComparingInt(format -> -format.caseNumber()))
+                .map(format -> GenericForm16Reader.read(text, format))
+                .filter(form -> ExtractedForm16.LAYOUT_LEARNED.equals(form.layout()))
+                .orElse(null);
+    }
+
+    private static int found(ExtractedForm16 form) {
+        return (int) java.util.stream.Stream.of(form.salarySection17_1(), form.grossTotalIncome(), form.taxableIncome(),
+                form.taxPayable(), form.tds()).filter(field -> field.value() != null).count();
+    }
+
+    private ExtractedForm16 readTraces(String text) {
+        int partBAt = text.indexOf("PART B");
         String partA = text.substring(0, partBAt);
         int form12At = indexOfEither(text, "FORM No.12BA", "FORM No. 12BA");
         String partB = text.substring(partBAt, form12At > partBAt ? form12At : text.length());
@@ -81,7 +142,6 @@ public class Form16Parser {
         Field<String> periodFrom = Field.high(group(partA, "(\\d{2}-[A-Za-z]{3}-\\d{4})\\s+\\d{2}-[A-Za-z]{3}-\\d{4}"));
         Field<String> periodTo = Field.high(secondGroup(partA, "(\\d{2}-[A-Za-z]{3}-\\d{4})\\s+(\\d{2}-[A-Za-z]{3}-\\d{4})"));
         Boolean optedOut = yesNo(partB, "115BAC\\(1A\\)\\?\\s*(Yes|No)");
-        boolean newRegime = optedOut == null || !optedOut;
 
         Map<String, Field<BigDecimal>> f = new LinkedHashMap<>();
         f.put("salary", amount(partB, "section 17\\(1\\)", 80));
@@ -121,6 +181,47 @@ public class Form16Parser {
         List<ConsistencyCheck> checks = new ArrayList<>();
         Set<String> suspect = new HashSet<>();
         Set<String> verified = new HashSet<>();
+        partBChecks(checks, suspect, verified, f, chapter);
+        if (value(f, "form12Tds") != null && !quarters.isEmpty()) {
+            boolean ok = value(f, "form12Tds").subtract(tds).abs().compareTo(TOLERANCE) <= 0;
+            checks.add(new ConsistencyCheck("Part A TDS = Form 12BA tax deducted", ok, value(f, "form12Tds"), tds));
+        }
+        mark(f, suspect, verified);
+
+        List<String> warnings = new ArrayList<>();
+        Field<Boolean> newRegime = regime(optedOut, f, chapter, warnings);
+        if (periodFrom.value() != null && !periodFrom.value().startsWith("01-Apr")) {
+            warnings.add("This Form 16 covers only part of the year (" + periodFrom.value() + " to " + periodTo.value() + ").");
+        }
+        if (value(f, "otherEmployer") != null && value(f, "otherEmployer").signum() > 0) {
+            warnings.add("Salary from another employer is included. TDS from that employer is not on this Form 16, so the balance due is incomplete until you add it.");
+        }
+        if (value(f, "basic") == null) {
+            warnings.add("Basic pay was not in the annexure, so employer NPS and HRA what-if amounts need that figure from you.");
+        }
+        failedCheckWarnings(checks, warnings);
+        if (value(f, "salary") == null || value(f, "taxable") == null) {
+            warnings.add("Key salary figures were not found. This layout may be unsupported, so please enter the values manually.");
+        }
+
+        Identity identity = new Identity(
+                Field.high(group(text, "(?m)^([^\\r\\n]+)\\RForm 16")),
+                Field.high(group(partA, "\\b([A-Z]{4}\\d{5}[A-Z])\\b")),
+                Field.high(group(partA, "PAN of the Deductor[\\s\\S]{0,500}?([A-Z]{5}\\d{4}[A-Z])")),
+                employeeName,
+                employeePan,
+                assessmentYear,
+                Field.high(financialYear),
+                periodFrom,
+                periodTo,
+                Field.high(group(text, "Certificate No\\.\\s*([A-Z0-9]+)")));
+        return assemble(ExtractedForm16.LAYOUT_TRACES, Form16Case.CASE_1, null, identity, f, chapter, quarters,
+                Field.high(quarters.isEmpty() ? null : tds), newRegime, checks, warnings);
+    }
+
+    /** The arithmetic Rule 31 builds Part B from; a printed total that disagrees marks its parts suspect. */
+    static void partBChecks(List<ConsistencyCheck> checks, Set<String> suspect, Set<String> verified,
+                            Map<String, Field<BigDecimal>> f, ChapterSix chapter) {
         check(checks, suspect, verified, f, "Gross salary 1(d) = 17(1) + 17(2) + 17(3)",
                 "grossTotal1d", sum(f, "salary", "perquisites", "profits"), "salary", "perquisites", "profits");
         check(checks, suspect, verified, f, "Salary from this employer = 1(d) - section 10 exemptions",
@@ -142,40 +243,61 @@ public class Form16Parser {
                 : value(f, "tax").add(nz(value(f, "surcharge"))).add(nz(value(f, "cess"))).subtract(nz(value(f, "rebate")));
         check(checks, suspect, verified, f, "Tax payable = tax + surcharge + cess - rebate",
                 "taxPayable", payable, "tax", "surcharge", "cess", "rebate");
-        if (value(f, "form12Tds") != null && !quarters.isEmpty()) {
-            boolean ok = value(f, "form12Tds").subtract(tds).abs().compareTo(TOLERANCE) <= 0;
-            checks.add(new ConsistencyCheck("Part A TDS = Form 12BA tax deducted", ok, value(f, "form12Tds"), tds));
-        }
+    }
 
+    static void mark(Map<String, Field<BigDecimal>> f, Set<String> suspect, Set<String> verified) {
         suspect.forEach(name -> f.computeIfPresent(name, (key, field) -> field.suspect()));
         verified.stream().filter(name -> !suspect.contains(name))
                 .forEach(name -> f.computeIfPresent(name, (key, field) -> field.verified()));
+    }
 
-        List<String> warnings = new ArrayList<>();
-        if (optedOut == null) {
-            warnings.add("The regime question was not found. The new regime is assumed because it is the default.");
-        }
-        if (periodFrom.value() != null && !periodFrom.value().startsWith("01-Apr")) {
-            warnings.add("This Form 16 covers only part of the year (" + periodFrom.value() + " to " + periodTo.value() + ").");
-        }
-        if (value(f, "otherEmployer") != null && value(f, "otherEmployer").signum() > 0) {
-            warnings.add("Salary from another employer is included. TDS from that employer is not on this Form 16, so the balance due is incomplete until you add it.");
-        }
-        if (value(f, "basic") == null) {
-            warnings.add("Basic pay was not in the annexure, so employer NPS and HRA what-if amounts need that figure from you.");
-        }
+    static void failedCheckWarnings(List<ConsistencyCheck> checks, List<String> warnings) {
         checks.stream().filter(check -> !check.passed()).forEach(check ->
                 warnings.add("Check failed: " + check.name() + ". Printed " + check.printed() + ", computed " + check.computed() + ". Please review those values."));
-        if (value(f, "salary") == null || value(f, "taxable") == null) {
-            warnings.add("Key salary figures were not found. This layout may be unsupported, so please enter the values manually.");
-        }
+    }
 
+    /**
+     * The printed answer to the 115BAC question when there is one. Otherwise HRA, LTA or Chapter VI-A amounts
+     * that only the old regime allows mean the employer used the old regime; without them the default new regime is assumed.
+     */
+    static Field<Boolean> regime(Boolean optedOut, Map<String, Field<BigDecimal>> f, ChapterSix chapter, List<String> warnings) {
+        if (optedOut != null) {
+            return Field.high(!optedOut);
+        }
+        boolean oldOnly = positive(value(f, "hra")) || positive(value(f, "lta")) || chapter.hasOldRegimeOnly();
+        if (oldOnly) {
+            warnings.add("The regime question was not found. The old regime is assumed because Part B deducts HRA, LTA"
+                    + " or Chapter VI-A amounts such as 80C or 80D, which only the old regime allows.");
+            return Field.medium(false);
+        }
+        warnings.add("The regime question was not found. The new regime is assumed because it is the default.");
+        return Field.medium(true);
+    }
+
+    private static boolean positive(BigDecimal value) {
+        return value != null && value.signum() > 0;
+    }
+
+    record Identity(Field<String> employerName, Field<String> employerTan, Field<String> employerPan,
+                    Field<String> employeeName, Field<String> employeePan, Field<String> assessmentYear,
+                    Field<String> financialYear, Field<String> periodFrom, Field<String> periodTo,
+                    Field<String> certificateNumber) {
+    }
+
+    /** Builds the result and the suggested profile from Part B amounts keyed as in {@link #partBChecks}. */
+    static ExtractedForm16 assemble(String layout, String formatCase, Map<String, String> captions, Identity id,
+                                    Map<String, Field<BigDecimal>> f, ChapterSix chapter,
+                                    List<TdsQuarter> quarters, Field<BigDecimal> tds, Field<Boolean> newRegime,
+                                    List<ConsistencyCheck> checks, List<String> warnings) {
+        for (String key : AMOUNT_KEYS) {
+            f.putIfAbsent(key, Field.high(null));
+        }
         TaxProfile suggested = new TaxProfile(
-                financialYear,
+                id.financialYear().value(),
                 AgeGroup.BELOW_60,
                 true,
                 null,
-                newRegime ? Regime.NEW : Regime.OLD,
+                Boolean.FALSE.equals(newRegime.value()) ? Regime.OLD : Regime.NEW,
                 new Income(
                         value(f, "salary"),
                         value(f, "perquisites"),
@@ -209,23 +331,23 @@ public class Form16Parser {
                         false,
                         false
                 ),
-                tds,
+                tds.value(),
                 value(f, "taxPayable")
         );
 
         return new ExtractedForm16(
-                Field.high(group(text, "(?m)^([^\\r\\n]+)\\RForm 16")),
-                Field.high(group(partA, "\\b([A-Z]{4}\\d{5}[A-Z])\\b")),
-                Field.high(group(partA, "PAN of the Deductor[\\s\\S]{0,500}?([A-Z]{5}\\d{4}[A-Z])")),
-                employeeName,
-                employeePan,
-                mask(employeePan.value()),
-                assessmentYear,
-                Field.high(financialYear),
-                periodFrom,
-                periodTo,
-                Field.high(group(text, "Certificate No\\.\\s*([A-Z0-9]+)")),
-                optedOut == null ? Field.medium(newRegime) : Field.high(newRegime),
+                id.employerName(),
+                id.employerTan(),
+                id.employerPan(),
+                id.employeeName(),
+                id.employeePan(),
+                mask(id.employeePan().value()),
+                id.assessmentYear(),
+                id.financialYear(),
+                id.periodFrom(),
+                id.periodTo(),
+                id.certificateNumber(),
+                newRegime,
                 f.get("salary"),
                 f.get("perquisites"),
                 f.get("profits"),
@@ -253,15 +375,20 @@ public class Form16Parser {
                 f.get("surcharge"),
                 f.get("cess"),
                 f.get("taxPayable"),
-                Field.high(quarters.isEmpty() ? null : tds),
+                tds,
                 f.get("basic"),
                 f.get("hraReceived"),
-                f.get("special"),
+                f.getOrDefault("special", Field.high(null)),
                 Field.high(chapter.other()),
                 quarters,
                 List.copyOf(checks),
                 List.copyOf(warnings),
-                suggested
+                suggested,
+                layout,
+                null,
+                null,
+                formatCase,
+                captions
         );
     }
 
@@ -346,7 +473,7 @@ public class Form16Parser {
         return chapter;
     }
 
-    private static List<TdsQuarter> quarters(String partA) {
+    static List<TdsQuarter> quarters(String partA) {
         List<TdsQuarter> quarters = new ArrayList<>();
         Matcher matcher = QUARTER.matcher(partA);
         while (matcher.find()) {
@@ -481,6 +608,7 @@ public class Form16Parser {
     static final class ChapterSix {
         private static final Set<String> OTHER = Set.of("n");
         private static final Set<String> AGNIVEER = Set.of("i", "j");
+        private static final Set<String> NEW_REGIME = Set.of("f", "i", "j");
 
         private final Map<String, BigDecimal> values = new LinkedHashMap<>();
         private double confidence = 0.95;
@@ -512,6 +640,12 @@ public class Form16Parser {
 
         BigDecimal total() {
             return values.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+
+        /** Any deduction other than employer NPS 80CCD(2) and Agniveer 80CCH, which the new regime also allows. */
+        boolean hasOldRegimeOnly() {
+            return values.entrySet().stream()
+                    .anyMatch(e -> !NEW_REGIME.contains(e.getKey()) && e.getValue().signum() > 0);
         }
 
         void markVerified() {

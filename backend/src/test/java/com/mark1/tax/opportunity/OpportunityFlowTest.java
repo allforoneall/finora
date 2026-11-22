@@ -115,7 +115,7 @@ class OpportunityFlowTest {
     private String register() throws Exception {
         String username = "o" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
         String response = mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + username + "\",\"password\":\"password123\",\"name\":\"Om\"}"))
+                        .content("{\"username\":\"" + username + "\",\"password\":\"Tax-Saver-2024\",\"email\":\"" + username + "@example.com\",\"phone\":\"9876543210\",\"name\":\"Om\"}"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return "Bearer " + json.readTree(response).get("token").asText();

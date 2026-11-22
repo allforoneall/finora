@@ -21,9 +21,15 @@ class AuthInterceptor @Inject constructor(private val session: SessionStore) : I
             request
         }
         val response = chain.proceed(outgoing)
-        if (signedIn && response.code == 401) {
-            runBlocking { session.signOut() }
+        // Only the token that was rejected is dead: a call that left before a password change must not
+        // sign out the session that change just renewed.
+        if (signedIn && response.code == 401 && token != null && token == session.token.value) {
+            runBlocking { session.signOut(REVOKED) }
         }
         return response
+    }
+
+    private companion object {
+        const val REVOKED = "You've been signed out because your password was changed or your session ended. Please sign in again."
     }
 }

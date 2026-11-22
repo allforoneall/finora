@@ -158,6 +158,93 @@ public final class Form16Samples {
             Form16 No: 202324900001 Issued By: AFCAO, Subroto Park, New Delhi-110010
             """;
 
+    /**
+     * Made-up Part B as payroll software prints it: no "PART B" heading, rupee prefixes, Indian digit grouping,
+     * no 115BAC question and no Part A. Old regime (HRA and 80C claimed), FY 2025-26, figures add up.
+     */
+    public static final String PAYROLL_LAYOUT = """
+            ACME PAYROLL SERVICES
+            Form No. 16 - Details of salary paid and tax deducted
+            Name of the Employer: Sample Traders LLP
+            Employee Name: Sample Worker
+            PAN of the Employee: ABCDE1234F
+            Assessment Year: 2026-27
+            1. Gross Salary
+               Salary as per provisions contained in Sec. 17(1)        Rs. 12,00,000.00
+               Value of perquisites u/s 17(2)                           Rs. 0.00
+               Profits in lieu of salary u/s 17(3)                      Rs. 0.00
+               Total Gross Salary                                       Rs. 12,00,000.00
+            2. Less: Allowances exempt u/s 10
+               House rent allowance u/s 10(13A)                         Rs. 1,20,000.00
+               Total exemption claimed u/s 10                           Rs. 1,20,000.00
+            3. Total salary received from current employer              Rs. 10,80,000.00
+            4. Deductions u/s 16
+               Standard deduction u/s 16(ia)                            Rs. 50,000.00
+               Professional tax u/s 16(iii)                             Rs. 2,400.00
+            5. Total deductions under section 16                        Rs. 52,400.00
+            6. Income chargeable under the head "Salaries"              Rs. 10,27,600.00
+            7. Gross total income                                       Rs. 10,27,600.00
+            8. Deductions under Chapter VI-A
+               Life insurance, PPF, ELSS - section 80C                  Rs. 1,50,000.00
+               Health insurance premium - section 80D                   Rs. 25,000.00
+            9. Aggregate of deductible amount under Chapter VI-A        Rs. 1,75,000.00
+            10. Total taxable income                                    Rs. 8,52,600.00
+            11. Tax on total income                                     Rs. 83,020.00
+            12. Rebate u/s 87A                                          Rs. 0.00
+            13. Surcharge                                               Rs. 0.00
+            14. Health and Education Cess @ 4%                          Rs. 3,320.80
+            15. Tax payable (11+13+14-12)                               Rs. 86,340.80
+            16. Tax deducted at source u/s 192(1)                       Rs. 86,340.80
+            """;
+
+    /**
+     * Made-up Form 130 under the Income-tax Act, 2025, laid out as its FAQ describes: Part A identities, Part B the
+     * TDS summary, Part C Annexure-I the salary computation. New regime for Tax Year 2026-27 on Rs. 15 lakh.
+     */
+    public static final String FORM_130 = """
+            FORM NO. 130
+            [See rule 215(1)]
+            Certificate under section 395(4)(b) of the Income-tax Act, 2025 for tax deducted at source on salary paid to an employee under section 392(1)
+            PART A
+            Name and address of the Employer: Sample Infotech Pvt Ltd
+            TAN of the Employer: MUMS12345B
+            PAN of the Employee: ABCDE1234F
+            Tax Year 2026-27
+            PART B
+            Summary of amount paid or credited and tax deducted
+            Total amount paid or credited 15,00,000.00   Tax deducted 97,500.00
+            PART C
+            Annexure-I
+            1. Gross Salary
+               (a) Salary as per provisions of the Act                    15,00,000.00
+               (b) Value of perquisites                                    0.00
+               (c) Profits in lieu of salary                               0.00
+            2. Standard deduction                                          75,000.00
+            3. Income chargeable under the head "Salaries"                 14,25,000.00
+            4. Gross total income                                          14,25,000.00
+            5. Total taxable income                                        14,25,000.00
+            6. Tax on total income                                         93,750.00
+            7. Health and education cess                                   3,750.00
+            8. Tax payable                                                 97,500.00
+            9. Relief under section 157                                    0.00
+            10. Tax deducted at source under section 392                   97,500.00
+            """;
+
+    /** Made-up TRACES Part A on its own: the TDS certificate without the salary breakup. */
+    public static final String PART_A_ONLY = """
+            FORM NO. 16
+            [See rule 31(1)(a)]
+            PART A
+            Certificate under section 203 of the Income-tax Act, 1961 for tax deducted at source on salary
+            Certificate No. CERT456
+            Employee PAN / Aadhaar ABCDE1234F
+            Assessment Year 2026-27
+            Q1 QAAAAAAA 300000.00 20000.00 20000.00
+            Q2 QBBBBBBB 300000.00 20000.00 20000.00
+            Q3 QCCCCCCC 300000.00 20000.00 20000.00
+            Q4 QDDDDDDD 300000.00 26340.80 26340.80
+            """;
+
     private Form16Samples() {
     }
 

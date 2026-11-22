@@ -78,8 +78,10 @@ class IdeasViewModel @Inject constructor(
     }
 
     private suspend fun load(year: String) {
-        _report.value = Remote.Loading
-        _report.value = repository.opportunities(year).toRemote()
+        val cached = repository.cachedOpportunities(year)?.toRemote()
+        _report.value = cached?.takeIf { it is Remote.Ready } ?: Remote.Loading
+        val fresh = repository.opportunities(year).toRemote()
+        if (fresh is Remote.Ready || _report.value !is Remote.Ready) _report.value = fresh
     }
 
     fun retry() = viewModelScope.launch { load(session.year.value) }
@@ -116,14 +118,14 @@ fun IdeasScreen(onBack: () -> Unit, onAddBill: () -> Unit, viewModel: IdeasViewM
 
 @Composable
 private fun Ideas(report: OpportunityReport, onAddBill: () -> Unit) {
-    GlassCard(Modifier.fillMaxWidth(), brush = Finora.heroBrush) {
+    GlassCard(Modifier.fillMaxWidth(), hero = true) {
         Text("Your tax now", style = MaterialTheme.typography.bodySmall, color = Finora.Text.copy(alpha = 0.75f))
         Text(rupees(report.currentBestTax), style = MaterialTheme.typography.headlineMedium, color = Finora.Text)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tag(regimeLabel(report.recommendedRegime))
             if (report.savingFromCommonDeductions > 0) {
-                Tag("Up to ${rupees(report.savingFromCommonDeductions)} more to save", Finora.MintSoft)
+                Tag("Up to ${rupees(report.savingFromCommonDeductions)} more to save", Finora.Mint)
             }
         }
     }
@@ -187,7 +189,7 @@ private fun OpportunityCard(item: Opportunity, onAddBill: () -> Unit) {
             }
             if (item.invoiceCategory != null) {
                 Spacer(Modifier.height(12.dp))
-                SecondaryButton("Add a bill", Modifier.fillMaxWidth(), color = Finora.Mint, onClick = onAddBill)
+                SecondaryButton("Add a bill", Modifier.fillMaxWidth(), color = Finora.Accent, onClick = onAddBill)
             }
         }
     }
@@ -205,7 +207,7 @@ private fun BenefitCard(benefit: Benefit) {
             }
             benefit.source?.let { link ->
                 Icon(
-                    Icons.AutoMirrored.Outlined.OpenInNew, "Official source", tint = Finora.Mint,
+                    Icons.AutoMirrored.Outlined.OpenInNew, "Official source", tint = Finora.Accent,
                     modifier = Modifier.clickable { runCatching { uri.openUri(link) } }.padding(6.dp),
                 )
             }

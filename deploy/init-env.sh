@@ -20,6 +20,11 @@ MONGO_PASSWORD=$(openssl rand -hex 24)
 MARK1_JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
 MARK1_PII_KEY=$(openssl rand -base64 32 | tr -d '\n')
 MARK1_ADMIN_TOKEN_ID=$(cat /proc/sys/kernel/random/uuid)
+# SMTP for password reset codes, e.g. smtp.gmail.com with an app password:
+SMTP_HOST=
+SMTP_USERNAME=
+SMTP_PASSWORD=
+MAIL_FROM=
 EOF
 
 echo "Wrote deploy/.env. Copy it somewhere safe off this server (a password manager):"

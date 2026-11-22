@@ -29,6 +29,16 @@ data class AccountUiState(
     val hideAmounts: Boolean = false,
     val busy: Boolean = false,
     val error: String? = null,
+    val emailVerify: EmailVerify = EmailVerify(),
+)
+
+/** Optional email check: send a code, then type it in. */
+data class EmailVerify(
+    val codeSent: Boolean = false,
+    val message: String? = null,
+    val code: String = "",
+    val busy: Boolean = false,
+    val error: String? = null,
 )
 
 @HiltViewModel
@@ -48,7 +58,7 @@ class AccountViewModel @Inject constructor(
             combine(session.token, events.version) { token, _ -> token }
                 .filterNotNull()
                 .collect {
-                    inner.update { s -> s.copy(user = Remote.Loading, consents = emptyList(), busy = false, error = null) }
+                    inner.update { s -> s.copy(user = Remote.Loading, consents = emptyList(), busy = false, error = null, emailVerify = EmailVerify()) }
                     load()
                 }
         }
@@ -71,6 +81,35 @@ class AccountViewModel @Inject constructor(
             is ApiResult.Failed -> inner.update { it.copy(error = result.message) }
         }
     }
+
+    private fun verify(change: EmailVerify.() -> EmailVerify) = inner.update { it.copy(emailVerify = it.emailVerify.change()) }
+
+    fun sendEmailCode() = viewModelScope.launch {
+        verify { copy(busy = true, error = null) }
+        when (val result = repository.sendEmailCode()) {
+            is ApiResult.Ok -> verify { copy(busy = false, codeSent = true, message = result.value, code = "") }
+            is ApiResult.Failed -> verify { copy(busy = false, error = result.message) }
+        }
+    }
+
+    fun setEmailCode(code: String) = verify { copy(code = code.filter(Char::isDigit).take(6), error = null) }
+
+    fun confirmEmail() {
+        val code = inner.value.emailVerify.code
+        if (code.length != 6) {
+            verify { copy(error = "Enter the 6-digit code.") }
+            return
+        }
+        viewModelScope.launch {
+            verify { copy(busy = true, error = null) }
+            when (val result = repository.confirmEmail(code)) {
+                is ApiResult.Ok -> inner.update { it.copy(user = Remote.Ready(result.value), emailVerify = EmailVerify()) }
+                is ApiResult.Failed -> verify { copy(busy = false, error = result.message) }
+            }
+        }
+    }
+
+    fun cancelEmailVerify() = verify { EmailVerify() }
 
     fun setHideAmounts(hide: Boolean) = viewModelScope.launch { session.setHideAmounts(hide) }
 

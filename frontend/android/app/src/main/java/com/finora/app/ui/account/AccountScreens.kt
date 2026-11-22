@@ -21,6 +21,12 @@ import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Password
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import com.finora.app.ui.auth.prettyPhone
+import com.finora.app.ui.components.IconBadge
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
@@ -41,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,6 +67,7 @@ import com.finora.app.ui.components.SecondaryButton
 import com.finora.app.ui.components.SectionTitle
 import com.finora.app.ui.components.Tag
 import com.finora.app.ui.components.ToggleRow
+import com.finora.app.ui.form16.Form16TrainingDialog
 import com.finora.app.ui.theme.Finora
 import com.finora.app.ui.util.prettyDate
 import java.time.Instant
@@ -72,10 +80,13 @@ fun AccountScreen(
     onKyc: () -> Unit,
     onIncome: () -> Unit,
     onForm16: () -> Unit,
+    onChangePassword: () -> Unit = {},
+    onTour: () -> Unit = {},
     viewModel: AccountViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
+    var askTraining by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Account") {
@@ -93,7 +104,7 @@ fun AccountScreen(
                 is Remote.Failed -> MessageState("Couldn't load your account", user.message, action = "Try again", onAction = viewModel::retry)
                 is Remote.Ready -> {
                     val u = user.value
-                    GlassCard(Modifier.fillMaxWidth(), brush = Finora.heroBrush) {
+                    GlassCard(Modifier.fillMaxWidth(), hero = true) {
                         Text(u.name ?: u.username, style = MaterialTheme.typography.headlineSmall, color = Finora.Text)
                         Text("@${u.username}" + (u.email?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall, color = Finora.Text.copy(alpha = 0.7f))
                         Spacer(Modifier.height(12.dp))
@@ -130,6 +141,38 @@ fun AccountScreen(
                 NavRow(Icons.Outlined.Badge, "KYC details", "Name, PAN, address", onKyc)
                 NavRow(Icons.Outlined.Tune, "Income & deductions", "Edit the figures for the selected year", onIncome)
                 NavRow(Icons.Outlined.UploadFile, "Upload Form 16", "Replace this year's figures from the PDF", onForm16)
+                NavRow(Icons.Outlined.Explore, "Take the app tour", "A one-minute walk through the main screen", onTour)
+            }
+
+            (state.user as? Remote.Ready)?.value?.let { u ->
+                GlassCard(Modifier.fillMaxWidth()) {
+                    SectionTitle("Sign-in & security")
+                    Spacer(Modifier.height(4.dp))
+                    ContactRow(Icons.Outlined.Email, "Email", u.email ?: "Not set", verified = u.emailVerified) {
+                        if (u.email != null && !u.emailVerified && !state.emailVerify.codeSent) {
+                            TextButton(onClick = viewModel::sendEmailCode, enabled = !state.emailVerify.busy) {
+                                Text("Verify", color = Finora.Accent)
+                            }
+                        }
+                    }
+                    if (state.emailVerify.codeSent) {
+                        state.emailVerify.message?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = Finora.Muted, modifier = Modifier.padding(bottom = 8.dp))
+                        }
+                        FinoraTextField(
+                            state.emailVerify.code, viewModel::setEmailCode, "6-digit code",
+                            keyboardType = KeyboardType.NumberPassword,
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = viewModel::cancelEmailVerify) { Text("Cancel", color = Finora.Muted) }
+                            TextButton(onClick = viewModel::sendEmailCode, enabled = !state.emailVerify.busy) { Text("Resend", color = Finora.Accent) }
+                            TextButton(onClick = viewModel::confirmEmail, enabled = !state.emailVerify.busy) { Text("Confirm", color = Finora.Accent) }
+                        }
+                    }
+                    ErrorText(state.emailVerify.error)
+                    u.phone?.let { ContactRow(Icons.Outlined.PhoneAndroid, "Mobile", prettyPhone(it), verified = u.phoneVerified) }
+                    NavRow(Icons.Outlined.Password, "Change password", "Signs out your other devices", onChangePassword)
+                }
             }
 
             GlassCard(Modifier.fillMaxWidth()) {
@@ -145,7 +188,10 @@ fun AccountScreen(
                         },
                         subtitle = consent.description,
                         checked = consent.granted,
-                    ) { viewModel.setConsent(consent.purpose, it) }
+                    ) { on ->
+                        if (on && consent.purpose == "FORM16_TRAINING") askTraining = true
+                        else viewModel.setConsent(consent.purpose, on)
+                    }
                 }
             }
 
@@ -181,6 +227,33 @@ fun AccountScreen(
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel", color = Finora.Text) } },
         )
+    }
+    if (askTraining) {
+        Form16TrainingDialog(
+            onAllow = { askTraining = false; viewModel.setConsent("FORM16_TRAINING", true) },
+            onDismiss = { askTraining = false },
+        )
+    }
+}
+
+@Composable
+private fun ContactRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: String,
+    verified: Boolean,
+    action: @Composable () -> Unit = {},
+) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconBadge(icon)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = Finora.Muted)
+            Text(value, style = MaterialTheme.typography.titleSmall, color = Finora.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            Tag(if (verified) "Verified" else "Not verified", if (verified) Finora.Mint else Finora.Warning)
+        }
+        action()
     }
 }
 
@@ -271,7 +344,7 @@ fun KycScreen(onBack: () -> Unit, viewModel: KycViewModel = hiltViewModel()) {
                         viewModel.edit { copy(dateOfBirth = date.toString()) }
                     }
                     showDate = false
-                }) { Text("OK", color = Finora.Mint) }
+                }) { Text("OK", color = Finora.Accent) }
             },
             dismissButton = { TextButton(onClick = { showDate = false }) { Text("Cancel", color = Finora.Text) } },
         ) { DatePicker(pickerState) }

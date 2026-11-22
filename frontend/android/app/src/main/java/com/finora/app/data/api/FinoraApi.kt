@@ -11,6 +11,7 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface FinoraApi {
 
@@ -19,6 +20,23 @@ interface FinoraApi {
 
     @POST("api/v1/auth/login")
     suspend fun login(@Body body: LoginRequest): TokenResponse
+
+    /** Always 202, whether or not an account matches. */
+    @POST("api/v1/auth/password/forgot")
+    suspend fun forgotPassword(@Body body: ForgotPasswordRequest): MessageResponse
+
+    @POST("api/v1/auth/password/reset")
+    suspend fun resetPassword(@Body body: ResetPasswordRequest): Response<Unit>
+
+    /** Revokes every earlier token, including the one sending this request. */
+    @PUT("api/v1/me/password")
+    suspend fun changePassword(@Body body: ChangePasswordRequest): TokenResponse
+
+    @POST("api/v1/me/verification/email")
+    suspend fun sendEmailCode(): MessageResponse
+
+    @POST("api/v1/me/verification/email/confirm")
+    suspend fun confirmEmail(@Body body: VerifyCodeRequest): UserView
 
     @GET("api/v1/pincodes/{pin}")
     suspend fun pincode(@Path("pin") pin: String): PincodeView
@@ -62,6 +80,14 @@ interface FinoraApi {
     @POST("api/v1/me/years/{year}/invoices/preview")
     suspend fun previewInvoice(@Path("year") year: String, @Body body: InvoiceRequest): InvoiceOutcome
 
+    @PUT("api/v1/me/years/{year}/invoices/{id}")
+    suspend fun updateInvoice(
+        @Path("year") year: String,
+        @Path("id") id: Long,
+        @Query("moveTo") moveTo: String?,
+        @Body body: InvoiceRequest,
+    ): InvoiceView
+
     @DELETE("api/v1/me/years/{year}/invoices/{id}")
     suspend fun deleteInvoice(@Path("year") year: String, @Path("id") id: Long): Response<Unit>
 
@@ -91,4 +117,36 @@ interface FinoraApi {
 
     @PUT("api/v1/me/consents/{purpose}")
     suspend fun setConsent(@Path("purpose") purpose: String, @Body body: ConsentChoice): ConsentView
+
+    @GET("api/v1/me/portfolio")
+    suspend fun portfolio(): PortfolioView
+
+    @PUT("api/v1/me/portfolio")
+    suspend fun savePortfolio(@Body body: Portfolio): PortfolioView
+
+    /** Updates mutual fund prices from AMFI's daily NAV file for holdings with a scheme code. */
+    @POST("api/v1/me/portfolio/refresh-prices")
+    suspend fun refreshPrices(): RefreshResult
+
+    @Multipart
+    @POST("api/v1/me/portfolio/import/cas")
+    suspend fun importCas(
+        @Part file: MultipartBody.Part,
+        @Part("password") password: RequestBody?,
+    ): CasImport
+
+    @GET("api/v1/me/planner/funds")
+    suspend fun searchFunds(@Query("q") query: String): List<FundMatch>
+
+    @POST("api/v1/me/planner/withdraw")
+    suspend fun planWithdrawal(@Body body: WithdrawRequest): WithdrawalPlan
+
+    @POST("api/v1/me/planner/fund")
+    suspend fun planFunding(@Body body: FundingRequest): FundingReport
+
+    @POST("api/v1/me/planner/invest")
+    suspend fun planInvestment(@Body body: InvestRequest): InvestmentPlan
+
+    @POST("api/v1/me/planner/ask")
+    suspend fun ask(@Body body: AskRequest): AskAnswer
 }

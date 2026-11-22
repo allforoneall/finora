@@ -1,6 +1,7 @@
 package com.finora.app.ui.bills
 
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.finora.app.data.ApiResult
@@ -11,6 +12,7 @@ import com.finora.app.data.api.ExtractedInvoice
 import com.finora.app.data.api.InvoiceOutcome
 import com.finora.app.data.api.InvoiceRequest
 import com.finora.app.data.api.InvoiceView
+import com.finora.app.data.api.SavingsReport
 import com.finora.app.data.session.SessionStore
 import com.finora.app.data.session.TaxYears
 import com.finora.app.data.toRemote
@@ -62,15 +64,23 @@ class BillsViewModel @Inject constructor(
     }
 
     private suspend fun load(year: String) {
-        bills.value = Remote.Loading
+        val cached = repository.cachedInvoices(year)?.toRemote()?.let(::sorted)
+        bills.value = cached?.takeIf { it is Remote.Ready } ?: Remote.Loading
+        outcomes.value = outcomesOf(repository.cachedSavings(year))
         val report = viewModelScope.async { repository.savings(year) }
-        bills.value = repository.invoices(year).toRemote().let { r ->
-            if (r is Remote.Ready) Remote.Ready(r.value.sortedByDescending { it.invoiceDate ?: "" }) else r
-        }
-        outcomes.value = (report.await() as? ApiResult.Ok)?.value?.invoices
+        val fresh = sorted(repository.invoices(year).toRemote())
+        if (fresh is Remote.Ready || bills.value !is Remote.Ready) bills.value = fresh
+        val savings = report.await()
+        if (savings is ApiResult.Ok || (savings as ApiResult.Failed).notFound) outcomes.value = outcomesOf(savings)
+    }
+
+    private fun sorted(r: Remote<List<InvoiceView>>) =
+        if (r is Remote.Ready) Remote.Ready(r.value.sortedByDescending { it.invoiceDate ?: "" }) else r
+
+    private fun outcomesOf(report: ApiResult<SavingsReport>?): Map<Long, InvoiceOutcome> =
+        (report as? ApiResult.Ok)?.value?.invoices
             ?.mapNotNull { outcome -> outcome.id?.let { it to outcome } }?.toMap()
             ?: emptyMap()
-    }
 
     fun retry() = viewModelScope.launch { load(session.year.value) }
 
@@ -78,7 +88,10 @@ class BillsViewModel @Inject constructor(
 
     fun delete(bill: InvoiceView) = viewModelScope.launch {
         when (val result = repository.deleteInvoice(bill.year, bill.id)) {
-            is ApiResult.Ok -> events.changed()
+            is ApiResult.Ok -> {
+                bills.update { b -> if (b is Remote.Ready) Remote.Ready(b.value.filterNot { it.id == bill.id }) else b }
+                events.changed()
+            }
             is ApiResult.Failed -> error.value = result.message
         }
     }
@@ -136,6 +149,11 @@ data class AddBillUiState(
     /** What the bill would do for the user's tax, worked out by the server as the form changes. */
     val benefit: InvoiceOutcome? = null,
     val checkingBenefit: Boolean = false,
+    /** Set when changing a saved bill rather than adding one. */
+    val editingId: Long? = null,
+    /** The year the bill being edited was saved under, which may differ from [year] after a date change. */
+    val savedYear: String? = null,
+    val loadingBill: Boolean = false,
 )
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -144,14 +162,26 @@ class AddBillViewModel @Inject constructor(
     private val repository: FinoraRepository,
     private val session: SessionStore,
     private val events: DataEvents,
+    savedState: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(AddBillUiState(session.year.value))
+    private val editYear: String? = savedState["year"]
+    private val editId: Long? = savedState.get<String>("id")?.toLongOrNull()
+
+    private val _state = MutableStateFlow(
+        AddBillUiState(
+            year = editYear ?: session.year.value,
+            editingId = editId,
+            savedYear = editYear,
+            loadingBill = editId != null,
+        ),
+    )
     val state: StateFlow<AddBillUiState> = _state
 
     private val previewInput = MutableStateFlow<Pair<String, InvoiceRequest>?>(null)
 
     init {
+        if (editYear != null && editId != null) loadBill(editYear, editId)
         viewModelScope.launch {
             previewInput.debounce(400).distinctUntilChanged().mapLatest { input ->
                 if (input == null) return@mapLatest null
@@ -159,7 +189,46 @@ class AddBillViewModel @Inject constructor(
                 (repository.previewInvoice(input.first, input.second) as? ApiResult.Ok)?.value
             }.collect { outcome -> _state.update { it.copy(benefit = outcome, checkingBenefit = false) } }
         }
-        loadCity(session.year.value)
+        loadCity(_state.value.year)
+    }
+
+    private fun loadBill(year: String, id: Long) = viewModelScope.launch {
+        when (val result = repository.invoices(year)) {
+            is ApiResult.Ok -> {
+                val bill = result.value.firstOrNull { it.id == id }
+                _state.update {
+                    if (bill == null) it.copy(loadingBill = false, error = "This bill no longer exists.")
+                    else it.copy(loadingBill = false, form = formOf(bill).copy(rentMetro = it.form.rentMetro))
+                }
+                refreshBenefit()
+            }
+            is ApiResult.Failed -> _state.update { it.copy(loadingBill = false, error = result.message) }
+        }
+    }
+
+    /** Rent was saved as monthly rent × months in the note; that is split back out so it can be edited. */
+    private fun formOf(bill: InvoiceView): BillForm {
+        val rentNote = Regex("^Rent ([\\d.]+) × (\\d+) months$").find(bill.note.orEmpty())
+        val rent = bill.category == "RENT"
+        return BillForm(
+            category = bill.category,
+            seller = bill.seller.orEmpty(),
+            sellerGstin = bill.sellerGstin.orEmpty(),
+            invoiceNumber = bill.invoiceNumber.orEmpty(),
+            invoiceDate = bill.invoiceDate.orEmpty(),
+            amount = plain(bill.amount),
+            gstAmount = bill.gstAmount?.let(::plain).orEmpty(),
+            digital = bill.paymentMode != "CASH",
+            declaredToEmployer = bill.declaredToEmployer,
+            donationPercent = bill.donationPercent ?: 50,
+            donationCapped = bill.donationCapped,
+            note = if (rentNote != null) "" else bill.note.orEmpty(),
+            rentMonthly = if (rent) rentNote?.groupValues?.get(1) ?: plain(bill.amount) else "",
+            rentMonths = if (rent) rentNote?.groupValues?.get(2)?.toIntOrNull() ?: 1 else 12,
+            loanSanctionedOn = bill.loanSanctionedOn.orEmpty(),
+            repairLoan = bill.repairLoan,
+            severeDisability = bill.severeDisability,
+        )
     }
 
     fun edit(change: BillForm.() -> BillForm) {
@@ -282,7 +351,12 @@ class AddBillViewModel @Inject constructor(
         }
         _state.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
-            when (val result = repository.addInvoice(s.year, request)) {
+            val result = if (s.editingId != null && s.savedYear != null) {
+                repository.updateInvoice(s.savedYear, s.editingId, request, toYear = s.year)
+            } else {
+                repository.addInvoice(s.year, request)
+            }
+            when (result) {
                 is ApiResult.Ok -> {
                     session.setYear(s.year)
                     events.changed()

@@ -18,6 +18,7 @@ public class TokenService {
     public static final String ROLE_USER = "USER";
     public static final String ROLE_ADMIN = "ADMIN";
     public static final String ADMIN_SUBJECT = "admin";
+    public static final String TOKEN_VERSION = "ver";
 
     private final JwtEncoder encoder;
     private final JwtProperties jwt;
@@ -38,6 +39,7 @@ public class TokenService {
                 .issuedAt(now)
                 .expiresAt(expiresAt)
                 .claim("username", user.getUsername())
+                .claim(TOKEN_VERSION, user.getTokenVersion())
                 .claim(ROLES, List.of(ROLE_USER))
                 .build();
         return encode(claims, expiresAt);

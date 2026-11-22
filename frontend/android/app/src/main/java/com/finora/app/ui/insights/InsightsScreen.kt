@@ -1,5 +1,6 @@
 package com.finora.app.ui.insights
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +34,7 @@ import com.finora.app.data.api.TaxResult
 import com.finora.app.data.session.TaxYears
 import com.finora.app.ui.components.BarChart
 import com.finora.app.ui.components.GlassCard
+import com.finora.app.ui.components.GlowRing
 import com.finora.app.ui.components.KeyValue
 import com.finora.app.ui.components.ListRow
 import com.finora.app.ui.components.LoadingState
@@ -105,14 +107,16 @@ private fun TaxTab(report: SavingsReport, hidden: Boolean, onFiling: () -> Unit,
     val best = if (comparison.recommendedRegime == "OLD") comparison.oldRegime else comparison.newRegime
     val max = maxOf(comparison.oldRegime.totalTaxLiability, comparison.newRegime.totalTaxLiability, 1.0)
 
-    GlassCard(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Tax payable", style = MaterialTheme.typography.bodySmall, color = Finora.Muted)
-                Text(rupees(best.totalTaxLiability, hidden), style = MaterialTheme.typography.headlineMedium, color = Finora.Text)
-            }
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+        GlowRing(size = 180.dp) {
+            Text("Tax payable", style = MaterialTheme.typography.bodyMedium, color = Finora.Text)
+            Spacer(Modifier.height(4.dp))
+            Text(rupees(best.totalTaxLiability, hidden), style = MaterialTheme.typography.headlineSmall, color = Finora.Text)
+            Text(regimeLabel(comparison.recommendedRegime), style = MaterialTheme.typography.labelMedium, color = Finora.AccentSoft)
         }
-        Spacer(Modifier.height(18.dp))
+    }
+    Spacer(Modifier.height(20.dp))
+    GlassCard(Modifier.fillMaxWidth()) {
         listOf(comparison.oldRegime, comparison.newRegime).forEach { result ->
             val recommended = result.regime == comparison.recommendedRegime
             Row(verticalAlignment = Alignment.CenterVertically) {

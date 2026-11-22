@@ -63,7 +63,7 @@ class AccountFlowTest {
         register(username);
 
         mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(body(username.toUpperCase(), "password123", "Again")))
+                        .content(body(username.toUpperCase(), "Tax-Saver-2024", "Again")))
                 .andExpect(status().isConflict());
 
         mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
@@ -71,7 +71,7 @@ class AccountFlowTest {
                 .andExpect(status().isUnauthorized());
 
         String token = token(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content(login(username.toUpperCase(), "password123")))
+                        .content(login(username.toUpperCase(), "Tax-Saver-2024")))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
         mvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + token))
@@ -86,7 +86,7 @@ class AccountFlowTest {
                         .content(body(unique(), "short", "Name")))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(body("has space", "password123", "Name")))
+                        .content(body("has space", "Tax-Saver-2024", "Name")))
                 .andExpect(status().isBadRequest());
 
         mvc.perform(get("/api/v1/me")).andExpect(status().isUnauthorized());
@@ -182,6 +182,29 @@ class AccountFlowTest {
                 .andExpect(jsonPath("$", hasSize(0)));
         mvc.perform(delete("/api/v1/me/years/fy2024-25/invoices/" + invoiceId).header("Authorization", "Bearer " + bob))
                 .andExpect(status().isNotFound());
+
+        String edited = """
+                {"category":"HOME_LOAN_INTEREST","seller":"Bank","invoiceDate":"2024-09-30","amount":30000,"repairLoan":true}
+                """;
+        mvc.perform(put("/api/v1/me/years/fy2024-25/invoices/" + invoiceId).header("Authorization", "Bearer " + bob)
+                        .contentType(MediaType.APPLICATION_JSON).content(edited))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/v1/me/years/fy2024-25/invoices/" + invoiceId).header("Authorization", "Bearer " + alice)
+                        .contentType(MediaType.APPLICATION_JSON).content(edited))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(invoiceId))
+                .andExpect(jsonPath("$.amount").value(30000))
+                .andExpect(jsonPath("$.repairLoan").value(true))
+                .andExpect(jsonPath("$.createdAt").exists());
+        mvc.perform(put("/api/v1/me/years/fy2024-25/invoices/" + invoiceId).param("moveTo", "fy2025-26")
+                        .header("Authorization", "Bearer " + alice)
+                        .contentType(MediaType.APPLICATION_JSON).content(edited.replace("2024-09-30", "2025-05-01")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.year").value("fy2025-26"));
+        mvc.perform(get("/api/v1/me/years/fy2024-25/invoices").header("Authorization", "Bearer " + alice))
+                .andExpect(jsonPath("$", hasSize(4)));
+        mvc.perform(get("/api/v1/me/years/fy2025-26/invoices").header("Authorization", "Bearer " + alice))
+                .andExpect(jsonPath("$[0].amount").value(30000));
         mvc.perform(get("/api/v1/me/years/fy2024-25/savings").header("Authorization", "Bearer " + bob))
                 .andExpect(status().isNotFound());
     }
@@ -277,7 +300,7 @@ class AccountFlowTest {
                 .andExpect(status().isNoContent());
 
         mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content(login(username, "password123")))
+                        .content(login(username, "Tax-Saver-2024")))
                 .andExpect(status().isUnauthorized());
         String again = register(username);
         mvc.perform(get("/api/v1/me/years/fy2024-25/profile").header("Authorization", "Bearer " + again))
@@ -286,7 +309,7 @@ class AccountFlowTest {
 
     String register(String username) throws Exception {
         return token(mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content(body(username, "password123", "Test User")))
+                        .content(body(username, "Tax-Saver-2024", "Test User")))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString());
     }
@@ -296,7 +319,8 @@ class AccountFlowTest {
     }
 
     static String body(String username, String password, String name) {
-        return "{\"username\":\"" + username + "\",\"password\":\"" + password + "\",\"name\":\"" + name + "\"}";
+        return "{\"username\":\"" + username + "\",\"password\":\"" + password + "\",\"name\":\"" + name
+                + "\",\"email\":\"" + username + "@example.com\",\"phone\":\"9876543210\"}";
     }
 
     static String login(String username, String password) {

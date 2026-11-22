@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 public record ApiError(String message, String code) {
 
     public static final String PDF_PASSWORD = "PDF_PASSWORD";
+    public static final String RATE_LIMITED = "RATE_LIMITED";
 
     public ApiError(String message) {
         this(message, null);

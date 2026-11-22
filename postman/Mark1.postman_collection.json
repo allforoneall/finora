@@ -14,7 +14,9 @@
     { "key": "baseUrl", "value": "http://localhost:8080" },
     { "key": "year", "value": "fy2024-25" },
     { "key": "username", "value": "" },
-    { "key": "password", "value": "password123" },
+    { "key": "password", "value": "Tax-Saver-2024" },
+    { "key": "newPassword", "value": "New-Password-77" },
+    { "key": "otpCode", "value": "" },
     { "key": "token", "value": "" },
     { "key": "userId", "value": "" },
     { "key": "adminToken", "value": "" },
@@ -70,10 +72,10 @@
             "url": "{{baseUrl}}/api/v1/auth/register",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\",\n  \"name\": \"Test User\",\n  \"email\": \"\"\n}",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\",\n  \"name\": \"Test User\",\n  \"email\": \"{{username}}@example.com\",\n  \"phone\": \"+91 98765 43210\",\n  \"phoneCountry\": \"IN\"\n}",
               "options": { "raw": { "language": "json" } }
             },
-            "description": "Creates an account and returns a user JWT valid for 7 days. Username: 3 to 50 letters, digits, dots, dashes or underscores (stored lowercase). Email is optional. Returns 409 if the username or email is taken. Password must be 8 to 128 characters."
+            "description": "Creates an account and returns a user JWT valid for 7 days. Username: 3 to 50 letters, digits, dots, dashes or underscores (stored lowercase). Email and an Indian mobile number are required; `phone` may be written as 9876543210, 09876543210 or +91 98765 43210, and `phoneCountry` defaults to IN. Returns 409 if the username or email is taken. Password: at least 8 characters with a letter and a number, not a common password and not containing the username or email."
           }
         },
         {
@@ -98,7 +100,52 @@
               "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
               "options": { "raw": { "language": "json" } }
             },
-            "description": "Returns 401 for a wrong username or password."
+            "description": "`username` may also be the account's email address. Returns 401 for a wrong username or password. After 5 wrong passwords in a row the account is locked for 15 minutes and login returns 429 with a Retry-After header."
+          }
+        },
+        {
+          "name": "Forgot password (send code)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": [
+                "pm.test('Accepted', () => pm.response.to.have.status(202));"
+              ] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/password/forgot",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{username}}\",\n  \"channel\": \"EMAIL\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Sends a 6-digit code to the account's email (`channel`: EMAIL, the default) or mobile (SMS, returns 503 until an SMS provider is configured). `identifier` is the username or email. Always answers 202 with the same message, whether or not the account exists. A code lasts 10 minutes and 5 guesses; at most one code a minute and 5 an hour. Locally, with no SMTP server, the code is written to the backend log."
+          }
+        },
+        {
+          "name": "Reset password with code",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": [
+                "pm.test('No content', () => pm.response.to.have.status(204));",
+                "pm.collectionVariables.set('password', pm.collectionVariables.get('newPassword'));"
+              ] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/password/reset",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{username}}\",\n  \"code\": \"{{otpCode}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Put the emailed code in `otpCode`. Sets the new password and signs the user out on every device (old tokens return 401). Returns 400 for a wrong or expired code."
           }
         }
       ]
@@ -112,6 +159,49 @@
             {
               "name": "Get my account",
               "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/me" }
+            },
+            {
+              "name": "Change my password",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": { "type": "text/javascript", "exec": [
+                    "pm.test('OK', () => pm.response.to.have.status(200));",
+                    "const body = pm.response.json();",
+                    "if (body.token) { pm.collectionVariables.set('token', body.token); pm.collectionVariables.set('password', pm.collectionVariables.get('newPassword')); }"
+                  ] }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": "{{baseUrl}}/api/v1/me/password",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currentPassword\": \"{{password}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "Signs out every other device and returns a fresh token for this one. Returns 400 if the current password is wrong."
+              }
+            },
+            {
+              "name": "Send email verification code",
+              "request": { "method": "POST", "url": "{{baseUrl}}/api/v1/me/verification/email" },
+              "description": "Use `sms` instead of `email` for the mobile number (503 until an SMS provider is configured). Returns 409 if already verified and 429 if a code was sent less than a minute ago."
+            },
+            {
+              "name": "Confirm email verification code",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "url": "{{baseUrl}}/api/v1/me/verification/email/confirm",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"{{otpCode}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "Returns the account with `emailVerified: true`."
+              }
             },
             {
               "name": "Save my KYC",
