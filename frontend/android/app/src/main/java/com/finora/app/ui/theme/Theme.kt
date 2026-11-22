@@ -1,6 +1,11 @@
 package com.finora.app.ui.theme
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -79,9 +84,34 @@ val DarkPalette = FinoraPalette(
     shadowLight = Color(0x08FFFFFF),
 )
 
+/** Light or dark surfaces; SYSTEM follows the phone's setting. */
+enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
+
+/** Accent colours the user can pick, each tuned for light and dark surfaces. Good news stays green whatever the accent. */
+enum class AccentChoice(
+    val label: String,
+    val light: Color,
+    val lightSoft: Color,
+    val dark: Color,
+    val darkSoft: Color,
+) {
+    GREEN("Green", Color(0xFF3DB52F), Color(0xFF2F9A24), Color(0xFF45C236), Color(0xFF7BE06D)),
+    BLUE("Blue", Color(0xFF2F6BFF), Color(0xFF2456D6), Color(0xFF4C82FF), Color(0xFF8FB0FF)),
+    PINK("Pink", Color(0xFFE8479A), Color(0xFFC42F7D), Color(0xFFFF5FAE), Color(0xFFFF9FCF)),
+    VIOLET("Violet", Color(0xFF7B5CFF), Color(0xFF5E3FE0), Color(0xFF9B82FF), Color(0xFFC3B4FF)),
+    ORANGE("Orange", Color(0xFFF07A1A), Color(0xFFC25E0B), Color(0xFFFF8A33), Color(0xFFFFB57A)),
+    TEAL("Teal", Color(0xFF12A59A), Color(0xFF0B8077), Color(0xFF2CC7B9), Color(0xFF7EE3D9));
+
+    fun accent(dark: Boolean) = if (dark) this.dark else light
+
+    companion object {
+        fun from(name: String?) = entries.firstOrNull { it.name == name } ?: GREEN
+    }
+}
+
 object Finora {
-    /** Set by [FinoraTheme]; the activity is recreated when the system theme changes. */
-    var palette: FinoraPalette = DarkPalette
+    /** Set by [FinoraTheme]. Observable, so a theme or accent change redraws every screen in place. */
+    var palette: FinoraPalette by mutableStateOf(DarkPalette)
         internal set
 
     val Background get() = palette.background
@@ -173,9 +203,44 @@ private fun colorsFor(p: FinoraPalette) = if (p.dark) {
     )
 }
 
+fun ThemeMode.isDark(systemDark: Boolean) = when (this) {
+    ThemeMode.SYSTEM -> systemDark
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
+
+private val fade = tween<Color>(durationMillis = 450)
+
 @Composable
-fun FinoraTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val palette = if (dark) DarkPalette else LightPalette
+private fun animated(target: Color, label: String) = animateColorAsState(target, fade, label = label).value
+
+/** Every colour cross-fades when the mode or accent changes, so switching never flashes. */
+@Composable
+fun FinoraTheme(
+    mode: ThemeMode = ThemeMode.SYSTEM,
+    accent: AccentChoice = AccentChoice.GREEN,
+    content: @Composable () -> Unit,
+) {
+    val dark = mode.isDark(isSystemInDarkTheme())
+    val base = if (dark) DarkPalette else LightPalette
+    val target = base.copy(accent = accent.accent(dark), accentSoft = if (dark) accent.darkSoft else accent.lightSoft)
+    val palette = FinoraPalette(
+        dark = dark,
+        background = animated(target.background, "background"),
+        surface = animated(target.surface, "surface"),
+        surfaceRaised = animated(target.surfaceRaised, "surfaceRaised"),
+        input = animated(target.input, "input"),
+        border = animated(target.border, "border"),
+        accent = animated(target.accent, "accent"),
+        accentSoft = animated(target.accentSoft, "accentSoft"),
+        mint = animated(target.mint, "mint"),
+        text = animated(target.text, "text"),
+        muted = animated(target.muted, "muted"),
+        negative = animated(target.negative, "negative"),
+        warning = animated(target.warning, "warning"),
+        shadowDark = animated(target.shadowDark, "shadowDark"),
+        shadowLight = animated(target.shadowLight, "shadowLight"),
+    )
     Finora.palette = palette
     MaterialTheme(colorScheme = colorsFor(palette), typography = typography, shapes = shapes, content = content)
 }

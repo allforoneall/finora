@@ -175,6 +175,8 @@ fun AccountScreen(
                 }
             }
 
+            Appearance(state.themeMode, state.accent, viewModel::setThemeMode, viewModel::setAccent)
+
             GlassCard(Modifier.fillMaxWidth()) {
                 SectionTitle("Privacy")
                 Spacer(Modifier.height(4.dp))

@@ -26,11 +26,15 @@ import com.finora.app.ui.theme.Finora
 
 data class DonutSlice(val label: String, val value: Double, val color: Color)
 
-/** Segment colours, in order of size: the green accent first, then teals and greys that read on light and dark. */
-val DonutPalette = listOf(
-    Color(0xFF45C236), Color(0xFF1F8A70), Color(0xFF9BD46A), Color(0xFF2E6B4F),
-    Color(0xFF6FB8A8), Color(0xFFA3ABA6), Color(0xFF68716C),
-)
+/** Segment colours, in order of size: the chosen accent first, then shades of it and greys that read on light and dark. */
+val DonutPalette: List<Color>
+    get() {
+        val a = Finora.Accent
+        return listOf(
+            a, a.copy(alpha = 0.72f), a.copy(alpha = 0.5f), a.copy(alpha = 0.32f),
+            Color(0xFF6FB8A8), Color(0xFFA3ABA6), Color(0xFF68716C),
+        )
+    }
 
 @Composable
 fun DonutChart(

@@ -27,6 +27,8 @@ data class AccountUiState(
     val user: Remote<UserView> = Remote.Loading,
     val consents: List<ConsentView> = emptyList(),
     val hideAmounts: Boolean = false,
+    val themeMode: String = "SYSTEM",
+    val accent: String = "GREEN",
     val busy: Boolean = false,
     val error: String? = null,
     val emailVerify: EmailVerify = EmailVerify(),
@@ -50,8 +52,9 @@ class AccountViewModel @Inject constructor(
 
     private val inner = MutableStateFlow(AccountUiState())
 
-    val state: StateFlow<AccountUiState> = combine(inner, session.hideAmounts) { s, hide -> s.copy(hideAmounts = hide) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AccountUiState())
+    val state: StateFlow<AccountUiState> = combine(inner, session.hideAmounts, session.themeMode, session.accent) { s, hide, mode, accent ->
+        s.copy(hideAmounts = hide, themeMode = mode, accent = accent)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AccountUiState())
 
     init {
         viewModelScope.launch {
@@ -112,6 +115,10 @@ class AccountViewModel @Inject constructor(
     fun cancelEmailVerify() = verify { EmailVerify() }
 
     fun setHideAmounts(hide: Boolean) = viewModelScope.launch { session.setHideAmounts(hide) }
+
+    fun setThemeMode(mode: String) = viewModelScope.launch { session.setThemeMode(mode) }
+
+    fun setAccent(accent: String) = viewModelScope.launch { session.setAccent(accent) }
 
     fun signOut() = viewModelScope.launch { repository.signOut() }
 
