@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed-icon version of the Finora mark: outlines only, so the system tint keeps the F visible. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M25.8,54 a28.2,28.2 0 1,0 56.4,0 a28.2,28.2 0 1,0 -56.4,0 Z"
+        android:strokeWidth="3"
+        android:strokeColor="#45C236" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M47.4,66 L47.4,42 L61.2,42 M47.4,54 L56.4,54"
+        android:strokeWidth="5.1"
+        android:strokeColor="#45C236"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M57.6,65.4 L61.8,58.8 L64.2,61.2 L67.8,54"
+        android:strokeWidth="2.4"
+        android:strokeColor="#7BE06D"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -342,6 +342,36 @@ fun YearPicker(year: String, onChange: (String) -> Unit) {
     }
 }
 
+/** Every tax year in one pill track, newest first; the selected year slides to green. */
+@Composable
+fun YearToggle(year: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .clip(Finora.PillShape)
+            .background(Finora.Surface)
+            .padding(3.dp),
+    ) {
+        TaxYears.ALL.reversed().forEach { y ->
+            val active = y == year
+            val bg by animateColorAsState(if (active) Finora.Accent else Color.Transparent, label = "yearBg")
+            val fg by animateColorAsState(if (active) Finora.OnAccent else Finora.Muted, label = "yearFg")
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(Finora.PillShape)
+                    .background(bg)
+                    .clickable { onChange(y) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(TaxYears.label(y), style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1)
+            }
+        }
+    }
+}
+
 /** Large tap targets for choosing a tax year, newest first, two per row. [selected] may be null to force a choice. */
 @Composable
 fun TaxYearChooser(selected: String?, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {

@@ -4,7 +4,15 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import com.finora.app.ui.components.IconBadge
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,7 +68,7 @@ import com.finora.app.ui.components.QuickAction
 import com.finora.app.ui.components.RoundIconButton
 import com.finora.app.ui.components.SectionTitle
 import com.finora.app.ui.components.Tag
-import com.finora.app.ui.components.YearPicker
+import com.finora.app.ui.components.YearToggle
 import com.finora.app.ui.theme.Finora
 import com.finora.app.ui.tour.TourTarget
 import com.finora.app.ui.tour.tourTarget
@@ -123,26 +131,42 @@ fun HomeScreen(
                     QuickAction(Icons.Outlined.Lightbulb, "Ideas", onIdeas)
                 }
                 Spacer(Modifier.height(20.dp))
-                GlassCard(Modifier.fillMaxWidth().tourTarget(TourTarget.RecentBills)) {
-                    SectionTitle("Recent bills") { Chip("All", onClick = onAllBills) }
-                    Spacer(Modifier.height(8.dp))
+                Column(Modifier.fillMaxWidth().tourTarget(TourTarget.RecentBills)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("RECENT BILLS", style = MaterialTheme.typography.labelSmall, color = Finora.Muted, modifier = Modifier.weight(1f))
+                        Text(
+                            "See all",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Finora.AccentSoft,
+                            modifier = Modifier.clip(Finora.PillShape).clickable(onClick = onAllBills).padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
                     val bills = data.value.invoices
                     if (bills.isEmpty()) {
-                        Text(
-                            "No bills for ${TaxYears.label(state.year)} yet. Add insurance, rent, tuition or donation receipts to lower your tax.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Finora.Muted,
-                            modifier = Modifier.padding(vertical = 8.dp),
-                        )
-                    } else {
-                        bills.take(4).forEach { bill ->
-                            ListRow(
-                                icon = Categories.icon(bill.category),
-                                title = bill.seller?.ifBlank { null } ?: Categories.label(bill.category),
-                                subtitle = prettyDate(bill.invoiceDate),
-                                amount = rupees(bill.amount, state.hideAmounts),
-                                caption = Categories.label(bill.category),
+                        GlassCard(Modifier.fillMaxWidth().padding(vertical = 6.dp), onClick = onAddBill) {
+                            Text(
+                                "No bills for ${TaxYears.label(state.year)} yet. Add insurance, rent, tuition or donation receipts to lower your tax.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Finora.Muted,
                             )
+                        }
+                    } else {
+                        LazyRow(
+                            Modifier.bleed(20.dp),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(bills.take(8), key = { it.id }) { bill ->
+                                BillCard(
+                                    icon = Categories.icon(bill.category),
+                                    title = bill.seller?.ifBlank { null } ?: Categories.label(bill.category),
+                                    subtitle = Categories.label(bill.category),
+                                    amount = rupees(bill.amount, state.hideAmounts),
+                                    date = prettyDate(bill.invoiceDate),
+                                    onClick = onAllBills,
+                                )
+                            }
                         }
                     }
                 }
@@ -181,15 +205,7 @@ private fun HeroCard(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (report != null) "Your best tax regime" else "Old or new regime?",
-                style = MaterialTheme.typography.labelSmall,
-                color = Finora.Muted,
-                modifier = Modifier.weight(1f),
-            )
-            YearPicker(year, onYear)
-        }
+        YearToggle(year, onYear)
         Spacer(Modifier.height(if (report == null) 22.dp else 4.dp))
         if (report == null) {
             GlowRing {
@@ -260,6 +276,40 @@ private fun HeroCard(
                 }
             }
             PagerDots(pages.size, pager.currentPage)
+        }
+    }
+}
+
+/** Lets a horizontal list run under the screen's side padding so cards scroll in from the edge. */
+private fun Modifier.bleed(side: Dp) = layout { measurable, constraints ->
+    val extra = side.roundToPx() * 2
+    val width = constraints.maxWidth + extra
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
+}
+
+@Composable
+private fun BillCard(icon: ImageVector, title: String, subtitle: String, amount: String, date: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .width(250.dp)
+            .softShadow(20.dp, 5.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Finora.Surface)
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconBadge(icon, tint = Finora.Text, size = 40.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Finora.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Finora.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(amount, style = MaterialTheme.typography.titleSmall, color = Finora.Text)
+            Text(date, style = MaterialTheme.typography.bodySmall, color = Finora.Muted)
         }
     }
 }
