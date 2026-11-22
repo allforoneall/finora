@@ -55,16 +55,8 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
     val themeMode: StateFlow<String> = store.data.map { it[THEME_MODE] ?: "SYSTEM" }
         .stateIn(scope, SharingStarted.Eagerly, initial[THEME_MODE] ?: "SYSTEM")
 
-    /** Per device and kept on sign-out: one of the theme's accent names, GREEN by default. */
-    val accent: StateFlow<String> = store.data.map { it[ACCENT] ?: "GREEN" }
-        .stateIn(scope, SharingStarted.Eagerly, initial[ACCENT] ?: "GREEN")
-
     suspend fun setThemeMode(mode: String) {
         store.edit { it[THEME_MODE] = mode }
-    }
-
-    suspend fun setAccent(accent: String) {
-        store.edit { it[ACCENT] = accent }
     }
 
     suspend fun signIn(token: String, name: String?) {
@@ -120,7 +112,6 @@ class SessionStore @Inject constructor(@ApplicationContext context: Context) {
         val TOUR_SEEN = booleanPreferencesKey("tour_seen")
         val ADVISOR_TOUR_SEEN = booleanPreferencesKey("advisor_tour_seen")
         val THEME_MODE = stringPreferencesKey("theme_mode")
-        val ACCENT = stringPreferencesKey("accent")
     }
 }
 

@@ -1,8 +1,11 @@
 package com.finora.app.ui.home
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -187,7 +190,7 @@ private fun HeroCard(
             )
             YearPicker(year, onYear)
         }
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(if (report == null) 22.dp else 4.dp))
         if (report == null) {
             GlowRing {
                 Text("Find the regime", style = MaterialTheme.typography.titleMedium, color = Finora.Text)
@@ -212,79 +215,64 @@ private fun HeroCard(
             val oldTax = report.withInvoices.oldRegime.totalTaxLiability
             val bestIsNew = report.recommendedRegime == "NEW"
             val gap = (if (bestIsNew) oldTax else newTax) - report.bestTaxWithInvoices
-            Box {
-                GlowRing {
-                    Text(regimeLabel(report.recommendedRegime), style = MaterialTheme.typography.bodyMedium, color = Finora.Text)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        rupees(if (gap > 0) gap else report.bestTaxWithInvoices, hidden),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = Finora.Text,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (gap > 0) "saved this year" else "tax in either regime",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Finora.AccentSoft,
-                        textAlign = TextAlign.Center,
-                    )
+            val pages = buildList {
+                add(RingPage("Best regime: ${if (bestIsNew) "New" else "Old"}", if (gap > 0) gap else report.bestTaxWithInvoices,
+                    if (gap > 0) "saved this year" else "tax in either regime"))
+                add(RingPage(if (bestIsNew) "New regime · best" else "New regime", newTax, "total tax"))
+                add(RingPage(if (bestIsNew) "Old regime" else "Old regime · best", oldTax, "total tax"))
+                if (report.totalSaving > 0) add(RingPage("Your bills cut", report.totalSaving, "off your tax"))
+            }
+            val pager = rememberPagerState { pages.size }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                HorizontalPager(pager, Modifier.fillMaxWidth()) { i ->
+                    val page = pages[i]
+                    Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
+                        GlowRing {
+                            Text(page.title, style = MaterialTheme.typography.bodyMedium, color = Finora.Text)
+                            Spacer(Modifier.height(4.dp))
+                            Text(rupees(page.amount, hidden), style = MaterialTheme.typography.headlineSmall, color = Finora.Text)
+                            Spacer(Modifier.height(4.dp))
+                            Text(page.caption, style = MaterialTheme.typography.labelMedium, color = Finora.AccentSoft, textAlign = TextAlign.Center)
+                        }
+                    }
                 }
-                Column(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 6.dp, y = 4.dp)
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(if (Finora.palette.dark) Finora.SurfaceRaised else Finora.Text)
-                        .clickable(onClick = onToggleHidden),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    val onPill = if (Finora.palette.dark) Finora.Text else Finora.Background
-                    Icon(
-                        if (hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
-                        null,
-                        tint = onPill,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(if (hidden) "Show" else "Hide", style = MaterialTheme.typography.labelSmall, color = onPill)
+                Box(Modifier.size(210.dp)) {
+                    Column(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 6.dp, y = 4.dp)
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(if (Finora.palette.dark) Finora.SurfaceRaised else Finora.Text)
+                            .clickable(onClick = onToggleHidden),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        val onPill = if (Finora.palette.dark) Finora.Text else Finora.Background
+                        Icon(
+                            if (hidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                            null,
+                            tint = onPill,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(if (hidden) "Show" else "Hide", style = MaterialTheme.typography.labelSmall, color = onPill)
+                    }
                 }
             }
-            Spacer(Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                RegimeTile("New regime", rupees(newTax, hidden), best = bestIsNew, Modifier.weight(1f))
-                RegimeTile("Old regime", rupees(oldTax, hidden), best = !bestIsNew, Modifier.weight(1f))
-            }
-            if (report.totalSaving > 0) {
-                Spacer(Modifier.height(12.dp))
-                Tag("Your bills cut ${rupees(report.totalSaving, hidden)} of tax", Finora.Mint)
-            }
+            PagerDots(pages.size, pager.currentPage)
         }
     }
 }
 
+private class RingPage(val title: String, val amount: Double, val caption: String)
+
 @Composable
-private fun RegimeTile(label: String, tax: String, best: Boolean, modifier: Modifier = Modifier) {
-    Column(
-        modifier
-            .softShadow(18.dp, 4.dp)
-            .clip(Finora.RowShape)
-            .background(Finora.Surface)
-            .then(if (best) Modifier.border(1.5.dp, Finora.Accent, Finora.RowShape) else Modifier)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = Finora.Muted)
-            if (best) {
-                Spacer(Modifier.width(6.dp))
-                Text("BEST", style = MaterialTheme.typography.labelSmall, color = Finora.OnAccent, modifier = Modifier
-                    .clip(Finora.PillShape)
-                    .background(Finora.Accent)
-                    .padding(horizontal = 6.dp, vertical = 1.dp))
-            }
+private fun PagerDots(count: Int, current: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(count) { i ->
+            val width by animateDpAsState(if (i == current) 18.dp else 6.dp, label = "dot")
+            val color by animateColorAsState(if (i == current) Finora.Accent else Finora.Muted.copy(alpha = 0.4f), label = "dotColor")
+            Box(Modifier.size(width, 6.dp).clip(CircleShape).background(color))
         }
-        Spacer(Modifier.height(4.dp))
-        Text(tax, style = MaterialTheme.typography.titleLarge, color = Finora.Text)
-        Text("total tax", style = MaterialTheme.typography.bodySmall, color = Finora.Muted)
     }
 }

@@ -58,8 +58,8 @@ val LightPalette = FinoraPalette(
     accent = Color(0xFF3DB52F),
     accentSoft = Color(0xFF2F9A24),
     mint = Color(0xFF2E9E22),
-    text = Color(0xFF1C201E),
-    muted = Color(0xFF6C7570),
+    text = Color(0xFF092A1B),
+    muted = Color(0xFF627069),
     negative = Color(0xFFD2463A),
     warning = Color(0xFFB7791F),
     shadowDark = Color(0x2E1E2D23),
@@ -68,16 +68,16 @@ val LightPalette = FinoraPalette(
 
 val DarkPalette = FinoraPalette(
     dark = true,
-    background = Color(0xFF141615),
-    surface = Color(0xFF1C1F1D),
-    surfaceRaised = Color(0xFF252927),
-    input = Color(0xFF171918),
+    background = Color(0xFF092A1B),
+    surface = Color(0xFF0E3424),
+    surfaceRaised = Color(0xFF143E2C),
+    input = Color(0xFF072318),
     border = Color(0x14FFFFFF),
     accent = Color(0xFF45C236),
     accentSoft = Color(0xFF7BE06D),
     mint = Color(0xFF5AD84A),
-    text = Color(0xFFEDF1EE),
-    muted = Color(0xFF8E9791),
+    text = Color(0xFFEEF5F0),
+    muted = Color(0xFF8EA79A),
     negative = Color(0xFFFF7A6E),
     warning = Color(0xFFFFC870),
     shadowDark = Color(0x99000000),
@@ -87,30 +87,8 @@ val DarkPalette = FinoraPalette(
 /** Light or dark surfaces; SYSTEM follows the phone's setting. */
 enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
 
-/** Accent colours the user can pick, each tuned for light and dark surfaces. Good news stays green whatever the accent. */
-enum class AccentChoice(
-    val label: String,
-    val light: Color,
-    val lightSoft: Color,
-    val dark: Color,
-    val darkSoft: Color,
-) {
-    GREEN("Green", Color(0xFF3DB52F), Color(0xFF2F9A24), Color(0xFF45C236), Color(0xFF7BE06D)),
-    BLUE("Blue", Color(0xFF2F6BFF), Color(0xFF2456D6), Color(0xFF4C82FF), Color(0xFF8FB0FF)),
-    PINK("Pink", Color(0xFFE8479A), Color(0xFFC42F7D), Color(0xFFFF5FAE), Color(0xFFFF9FCF)),
-    VIOLET("Violet", Color(0xFF7B5CFF), Color(0xFF5E3FE0), Color(0xFF9B82FF), Color(0xFFC3B4FF)),
-    ORANGE("Orange", Color(0xFFF07A1A), Color(0xFFC25E0B), Color(0xFFFF8A33), Color(0xFFFFB57A)),
-    TEAL("Teal", Color(0xFF12A59A), Color(0xFF0B8077), Color(0xFF2CC7B9), Color(0xFF7EE3D9));
-
-    fun accent(dark: Boolean) = if (dark) this.dark else light
-
-    companion object {
-        fun from(name: String?) = entries.firstOrNull { it.name == name } ?: GREEN
-    }
-}
-
 object Finora {
-    /** Set by [FinoraTheme]. Observable, so a theme or accent change redraws every screen in place. */
+    /** Set by [FinoraTheme]. Observable, so a theme change redraws every screen in place. */
     var palette: FinoraPalette by mutableStateOf(DarkPalette)
         internal set
 
@@ -214,16 +192,11 @@ private val fade = tween<Color>(durationMillis = 450)
 @Composable
 private fun animated(target: Color, label: String) = animateColorAsState(target, fade, label = label).value
 
-/** Every colour cross-fades when the mode or accent changes, so switching never flashes. */
+/** Every colour cross-fades when the mode changes, so switching never flashes. */
 @Composable
-fun FinoraTheme(
-    mode: ThemeMode = ThemeMode.SYSTEM,
-    accent: AccentChoice = AccentChoice.GREEN,
-    content: @Composable () -> Unit,
-) {
+fun FinoraTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
     val dark = mode.isDark(isSystemInDarkTheme())
-    val base = if (dark) DarkPalette else LightPalette
-    val target = base.copy(accent = accent.accent(dark), accentSoft = if (dark) accent.darkSoft else accent.lightSoft)
+    val target = if (dark) DarkPalette else LightPalette
     val palette = FinoraPalette(
         dark = dark,
         background = animated(target.background, "background"),

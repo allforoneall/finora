@@ -28,7 +28,6 @@ data class AccountUiState(
     val consents: List<ConsentView> = emptyList(),
     val hideAmounts: Boolean = false,
     val themeMode: String = "SYSTEM",
-    val accent: String = "GREEN",
     val busy: Boolean = false,
     val error: String? = null,
     val emailVerify: EmailVerify = EmailVerify(),
@@ -52,8 +51,8 @@ class AccountViewModel @Inject constructor(
 
     private val inner = MutableStateFlow(AccountUiState())
 
-    val state: StateFlow<AccountUiState> = combine(inner, session.hideAmounts, session.themeMode, session.accent) { s, hide, mode, accent ->
-        s.copy(hideAmounts = hide, themeMode = mode, accent = accent)
+    val state: StateFlow<AccountUiState> = combine(inner, session.hideAmounts, session.themeMode) { s, hide, mode ->
+        s.copy(hideAmounts = hide, themeMode = mode)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AccountUiState())
 
     init {
@@ -117,9 +116,6 @@ class AccountViewModel @Inject constructor(
     fun setHideAmounts(hide: Boolean) = viewModelScope.launch { session.setHideAmounts(hide) }
 
     fun setThemeMode(mode: String) = viewModelScope.launch { session.setThemeMode(mode) }
-
-    fun setAccent(accent: String) = viewModelScope.launch { session.setAccent(accent) }
-
     fun signOut() = viewModelScope.launch { repository.signOut() }
 
     fun deleteAccount() = viewModelScope.launch {
