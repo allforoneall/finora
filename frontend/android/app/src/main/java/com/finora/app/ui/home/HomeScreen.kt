@@ -4,14 +4,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import com.finora.app.ui.components.IconBadge
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
@@ -141,7 +136,7 @@ fun HomeScreen(
                             modifier = Modifier.clip(Finora.PillShape).clickable(onClick = onAllBills).padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(8.dp))
                     val bills = data.value.invoices
                     if (bills.isEmpty()) {
                         GlassCard(Modifier.fillMaxWidth().padding(vertical = 6.dp), onClick = onAddBill) {
@@ -152,12 +147,8 @@ fun HomeScreen(
                             )
                         }
                     } else {
-                        LazyRow(
-                            Modifier.bleed(20.dp),
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            items(bills.sortedByDescending { it.id }.take(3), key = { it.id }) { bill ->
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            bills.sortedByDescending { it.id }.take(3).forEach { bill ->
                                 BillCard(
                                     icon = Categories.icon(bill.category),
                                     title = bill.seller?.ifBlank { null } ?: Categories.label(bill.category),
@@ -166,9 +157,6 @@ fun HomeScreen(
                                     date = prettyDate(bill.invoiceDate),
                                     onClick = onAllBills,
                                 )
-                            }
-                            if (bills.size > 3) {
-                                item(key = "more") { MoreBillsCard(bills.size - 3, onAllBills) }
                             }
                         }
                     }
@@ -283,24 +271,16 @@ private fun HeroCard(
     }
 }
 
-/** Lets a horizontal list run under the screen's side padding so cards scroll in from the edge. */
-private fun Modifier.bleed(side: Dp) = layout { measurable, constraints ->
-    val extra = side.roundToPx() * 2
-    val width = constraints.maxWidth + extra
-    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
-}
-
 @Composable
 private fun BillCard(icon: ImageVector, title: String, subtitle: String, amount: String, date: String, onClick: () -> Unit) {
     Row(
         Modifier
-            .width(250.dp)
+            .fillMaxWidth()
             .softShadow(20.dp, 5.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(Finora.Surface)
             .clickable(onClick = onClick)
-            .padding(14.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconBadge(icon, tint = Finora.Text, size = 40.dp)
@@ -314,24 +294,6 @@ private fun BillCard(icon: ImageVector, title: String, subtitle: String, amount:
             Text(amount, style = MaterialTheme.typography.titleSmall, color = Finora.Text)
             Text(date, style = MaterialTheme.typography.bodySmall, color = Finora.Muted)
         }
-    }
-}
-
-@Composable
-private fun MoreBillsCard(more: Int, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .width(120.dp)
-            .height(68.dp)
-            .softShadow(20.dp, 5.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(Finora.Surface)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text("+$more more", style = MaterialTheme.typography.titleSmall, color = Finora.AccentSoft)
-        Text("See all bills", style = MaterialTheme.typography.bodySmall, color = Finora.Muted)
     }
 }
 
