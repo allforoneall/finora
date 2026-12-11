@@ -9,7 +9,8 @@ import java.util.regex.Pattern;
 /** Reads intent, amount and duration from a plain-language question with fixed rules, so the result is predictable. */
 public final class QuestionParser {
 
-    public enum Intent { NEED_MONEY, WITHDRAW, INVEST, EXPLAIN }
+    /** {@code PLAN} is a whole-picture plan for salary and savings, detected by {@code ProfileReader}, not here. */
+    public enum Intent { NEED_MONEY, WITHDRAW, INVEST, EXPLAIN, PLAN }
 
     public record Parsed(Intent intent, BigDecimal amount, Integer months) {
     }

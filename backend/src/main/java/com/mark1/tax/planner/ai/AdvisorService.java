@@ -13,6 +13,10 @@ import com.mark1.tax.planner.invest.InvestmentPlanner;
 import com.mark1.tax.planner.loan.FundingPlanner;
 import com.mark1.tax.planner.loan.FundingReport;
 import com.mark1.tax.planner.loan.FundingRequest;
+import com.mark1.tax.planner.money.MoneyPlan;
+import com.mark1.tax.planner.money.MoneyPlanner;
+import com.mark1.tax.planner.money.MoneyProfile;
+import com.mark1.tax.planner.money.ProfileReader;
 import com.mark1.tax.planner.withdraw.WithdrawalPlan;
 import com.mark1.tax.planner.withdraw.WithdrawalPlanner;
 import org.springframework.stereotype.Service;
@@ -33,10 +37,12 @@ public class AdvisorService {
     private final InvestmentPlanner investments;
     private final Explainers explainers;
     private final Narrator narrator;
+    private final MoneyPlanner moneyPlanner;
 
     public AdvisorService(PlannerContextFactory contexts, WithdrawalPlanner withdrawals, FundingPlanner funding,
-                          InvestmentPlanner investments, Explainers explainers, Narrator narrator) {
+                          InvestmentPlanner investments, Explainers explainers, Narrator narrator, MoneyPlanner moneyPlanner) {
         this.contexts = contexts;
+        this.moneyPlanner = moneyPlanner;
         this.withdrawals = withdrawals;
         this.funding = funding;
         this.investments = investments;
@@ -45,6 +51,10 @@ public class AdvisorService {
     }
 
     public AskAnswer ask(Long userId, String question) {
+        MoneyProfile profile = ProfileReader.read(question);
+        if (profile.asksForPlan()) {
+            return moneyPlan(userId, question, profile);
+        }
         Parsed parsed = QuestionParser.parse(question);
         BigDecimal amount = parsed.amount() != null && parsed.amount().compareTo(MAX_AMOUNT) <= 0 ? parsed.amount() : null;
         Integer months = parsed.months();
@@ -97,19 +107,33 @@ public class AdvisorService {
         }
     }
 
+    /** Salary, spending, savings and SIPs in one question: each agent in {@link MoneyPlanner} answers one part. */
+    private AskAnswer moneyPlan(Long userId, String question, MoneyProfile profile) {
+        PlannerContext ctx = contexts.forUser(userId);
+        String missing = moneyPlanner.missing(profile, ctx);
+        if (missing != null) {
+            return answer(question, Intent.PLAN, profile.savings(), null, missing, List.of(), "income", null, null, null);
+        }
+        MoneyPlan plan = moneyPlanner.plan(ctx, profile);
+        Narration narration = narrator.narrate(question, plan.headline() + "\n- " + String.join("\n- ", plan.understood()));
+        String text = narration.byModel() ? narration.text() : plan.headline();
+        return new AskAnswer(question, Intent.PLAN, profile.savings(), null, text, List.of(), null, null, null, null, plan,
+                narration.byModel(), Disclosures.GENERAL);
+    }
+
     private AskAnswer narrated(String question, Intent intent, BigDecimal amount, Integer months, String summary,
                                List<String> reasons, WithdrawalPlan withdrawal, FundingReport report, InvestmentPlan investment) {
         String facts = summary + (reasons.isEmpty() ? "" : "\n- " + String.join("\n- ", reasons));
         Narration narration = narrator.narrate(question, facts);
         String text = narration.byModel() ? narration.text() : summary;
-        return new AskAnswer(question, intent, amount, months, text, reasons, null, withdrawal, report, investment,
+        return new AskAnswer(question, intent, amount, months, text, reasons, null, withdrawal, report, investment, null,
                 narration.byModel(), Disclosures.GENERAL);
     }
 
     private static AskAnswer answer(String question, Intent intent, BigDecimal amount, Integer months, String text,
                                     List<String> reasons, String followUp, WithdrawalPlan withdrawal, FundingReport report,
                                     InvestmentPlan investment) {
-        return new AskAnswer(question, intent, amount, months, text, reasons, followUp, withdrawal, report, investment,
+        return new AskAnswer(question, intent, amount, months, text, reasons, followUp, withdrawal, report, investment, null,
                 false, Disclosures.GENERAL);
     }
 }

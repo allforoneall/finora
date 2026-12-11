@@ -88,6 +88,7 @@ class AdvisorViewModel @Inject constructor(private val repository: FinoraReposit
 }
 
 private val suggestions = listOf(
+    "Salary 1.5L in hand, spend 30k, SIPs 55k, 12L saved. Plan for me",
     "I need 2 lakh for 12 months",
     "Withdraw 50,000 with the least tax",
     "Invest 5 lakh for 5 years",
@@ -139,7 +140,7 @@ fun AdvisorScreen(
             Spacer(Modifier.height(14.dp))
             OutlinedTextField(
                 value = question,
-                onValueChange = { if (it.length <= 400) question = it },
+                onValueChange = { if (it.length <= 1500) question = it },
                 placeholder = { Text("Ask in your own words", color = Finora.Muted) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = Finora.PillShape,

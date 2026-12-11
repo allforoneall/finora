@@ -90,7 +90,7 @@ public class PlannerController {
     public record WithdrawRequest(@NotNull @Positive @DecimalMax("1000000000") BigDecimal amount) {
     }
 
-    public record AskRequest(@NotBlank @Size(max = 400) String question) {
+    public record AskRequest(@NotBlank @Size(max = 1500) String question) {
     }
 
     /** {@code kind}: our best guess from AMFI's category, for the user to confirm. */

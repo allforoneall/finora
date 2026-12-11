@@ -315,7 +315,7 @@ fun AskScreen(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
-            FinoraTextField(draft, { if (it.length <= 400) draft = it }, "Ask another question", Modifier.weight(1f))
+            FinoraTextField(draft, { if (it.length <= 1500) draft = it }, "Ask another question", Modifier.weight(1f))
             Spacer(Modifier.padding(start = 10.dp))
             RoundIconButton(Icons.AutoMirrored.Outlined.Send, "Ask", size = 52.dp, highlighted = draft.isNotBlank()) { send() }
         }
@@ -324,6 +324,10 @@ fun AskScreen(
 
 @Composable
 private fun Answer(answer: AskAnswer, onPortfolio: () -> Unit, onNeedMoney: () -> Unit, onWithdraw: () -> Unit, onInvest: () -> Unit) {
+    answer.moneyPlan?.let {
+        MoneyPlanResult(it, answer.answer, answer.byModel, answer.disclaimer)
+        return
+    }
     val hasPlan = answer.withdrawal != null || answer.funding != null || answer.investment != null
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (!hasPlan || answer.byModel) GlassCard(Modifier.fillMaxWidth()) {

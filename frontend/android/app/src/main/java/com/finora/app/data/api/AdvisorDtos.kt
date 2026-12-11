@@ -290,7 +290,10 @@ data class Alternative(
 @Serializable
 data class AskRequest(val question: String)
 
-/** [intent]: NEED_MONEY, WITHDRAW, INVEST or EXPLAIN. [followUp] names what's missing: amount, months or portfolio. */
+/**
+ * [intent]: NEED_MONEY, WITHDRAW, INVEST, EXPLAIN or PLAN.
+ * [followUp] names what's missing: amount, months, portfolio or income.
+ */
 @Serializable
 data class AskAnswer(
     val question: String,
@@ -303,6 +306,38 @@ data class AskAnswer(
     val withdrawal: WithdrawalPlan? = null,
     val funding: FundingReport? = null,
     val investment: InvestmentPlan? = null,
+    val moneyPlan: MoneyPlan? = null,
     val byModel: Boolean = false,
     val disclaimer: String? = null,
 )
+
+/** A whole-picture plan for salary, savings and SIPs. Values are display text since several are ranges. */
+@Serializable
+data class MoneyPlan(
+    val headline: String,
+    val caveat: String,
+    val understood: List<String> = emptyList(),
+    val cashFlow: List<PlanLine> = emptyList(),
+    val protection: List<PlanPoint> = emptyList(),
+    val savingsSteps: List<String> = emptyList(),
+    val monthlySplit: List<PlanLine> = emptyList(),
+    val stepUp: String? = null,
+    val allocationFor: String? = null,
+    val allocation: List<PlanSlice> = emptyList(),
+    val allocationNotes: List<String> = emptyList(),
+    val taxTips: List<String> = emptyList(),
+    val projections: List<PlanLine> = emptyList(),
+    val projectionNote: String? = null,
+    val avoid: List<String> = emptyList(),
+    val askNext: List<String> = emptyList(),
+)
+
+/** [share]: part of the monthly salary from 0 to 1, when the line is a slice of it. */
+@Serializable
+data class PlanLine(val label: String, val value: String, val hint: String? = null, val share: Double? = null)
+
+@Serializable
+data class PlanPoint(val title: String, val detail: String)
+
+@Serializable
+data class PlanSlice(val name: String, val minPercent: Int, val maxPercent: Int, val holdAs: String)

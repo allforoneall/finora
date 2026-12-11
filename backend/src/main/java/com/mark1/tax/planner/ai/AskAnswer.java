@@ -3,6 +3,7 @@ package com.mark1.tax.planner.ai;
 import com.mark1.tax.planner.ai.QuestionParser.Intent;
 import com.mark1.tax.planner.invest.InvestmentPlan;
 import com.mark1.tax.planner.loan.FundingReport;
+import com.mark1.tax.planner.money.MoneyPlan;
 import com.mark1.tax.planner.withdraw.WithdrawalPlan;
 
 import java.math.BigDecimal;
@@ -24,6 +25,7 @@ public record AskAnswer(
         WithdrawalPlan withdrawal,
         FundingReport funding,
         InvestmentPlan investment,
+        MoneyPlan moneyPlan,
         boolean byModel,
         String disclaimer
 ) {
